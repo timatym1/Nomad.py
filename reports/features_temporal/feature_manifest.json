@@ -3,7 +3,7 @@
   "validation_rows": 2000,
   "test_rows": 4000,
   "feature_count": 99,
-  "numeric_feature_count": 51,
+  "numeric_feature_count": 93,
   "categorical_feature_count": 6,
   "validation_target_missing": 0,
   "validation_target_negative": 0,
