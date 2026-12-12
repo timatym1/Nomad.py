@@ -48,9 +48,14 @@ python main.py
 # 6. Полная проверка бизнес-ограничений и интеграции
 python src/22_validate_business_outputs.py
 
-# 7. Регрессионные тесты
+# 7. Browser engine для Playwright (один раз на машине)
+python -m playwright install chromium
+
+# 8. Unit + browser regression tests
 pytest -q
 ```
+
+Тесты проверяют бизнес-контракты, целостность forecast, точное сопоставление всех outlet × SKU прогнозов, принадлежность точек торговым представителям и основные сценарии сайта в Chromium. Включены негативные сценарии: недоступный JSON, пустые данные и нулевые графики.
 
 Полный запуск включает обучение моделей. Если запускается только main.py, до него должны существовать валидные DS-13 forecast, full-matrix scoring и diagnostics.
 
