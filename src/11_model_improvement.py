@@ -10,6 +10,11 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 from catboost import CatBoostRegressor
+
+from forecast_artifacts import save_candidate_forecast
+from runtime_config import get_thread_count
+
+THREAD_COUNT = get_thread_count()
 from sklearn.model_selection import GroupKFold
 
 SEED=42
@@ -128,7 +133,7 @@ def run_cv(val, manifest, out, folds=5, iterations=250):
             Xva,_=prepare(va,man['feature_columns'],man['categorical_columns'],med)
             model=CatBoostRegressor(iterations=iterations,depth=6,learning_rate=.035,
                 loss_function='RMSE',eval_metric='MAE',random_seed=SEED,l2_leaf_reg=5,
-                verbose=False,allow_writing_files=False,thread_count=4)
+                verbose=False,allow_writing_files=False,thread_count=THREAD_COUNT)
             model.fit(Xtr,np.log1p(tr.units_per_month.to_numpy(float)),
                 cat_features=man['categorical_columns'],
                 eval_set=(Xva,np.log1p(va.units_per_month.to_numpy(float))),
@@ -174,8 +179,7 @@ def run_cv(val, manifest, out, folds=5, iterations=250):
     forecast=test[['outlet_id','sku_id','pair_row_id']].copy()
     forecast['units_per_month']=test_pred
     forecast=forecast.sort_values('pair_row_id').drop(columns='pair_row_id')
-    forecast.to_csv('submission/forecast_improved.csv',index=False)
-    forecast.to_csv('submission/forecast.csv',index=False)
+    save_candidate_forecast(forecast, Path('submission'))
     final.save_model('submission/catboost_improved.cbm')
     pd.DataFrame({'feature':cols,'importance':final.get_feature_importance()}).sort_values(
         'importance',ascending=False).to_csv(out/'feature_importance.csv',index=False)
@@ -198,7 +202,7 @@ def run_cv(val, manifest, out, folds=5, iterations=250):
         '## Decision','Temporal features + CatBoost with RMSE on log1p target are selected as the improved candidate because all three reported metrics improve on the same grouped folds.',
         'This is a modest, measured improvement—not a guarantee of hidden-test performance. The validation set is only 2,000 pairs and the 5-fold OOF score remains the honest estimate.', '',
         '## Segment metrics','',pd.DataFrame(rows).to_markdown(index=False),'',
-        '## Output','- `submission/forecast.csv` and `submission/forecast_improved.csv` contain the improved candidate. Keep `forecast_baseline_ds10.csv` for comparison.',
+        '## Output','- `submission/forecast_improved.csv` contains the experimental candidate. The official `submission/forecast.csv` is not modified by DS-11.',
         '- `submission/catboost_improved.cbm` is the refitted model.']
     (out/'model_improvement_report.md').write_text('\n'.join(report),encoding='utf-8')
     return summary
