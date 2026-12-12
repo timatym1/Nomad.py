@@ -9,6 +9,7 @@ import pandas as pd
 import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "src"))
 MODULE_PATH = ROOT / "src" / "23_export_site.py"
 spec = importlib.util.spec_from_file_location("export_site", MODULE_PATH)
 export_site = importlib.util.module_from_spec(spec)
