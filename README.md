@@ -77,22 +77,36 @@ This creates the base feature matrix used by the initial model experiments. The 
 
 ### 4.3 Model experiments
 
-The numbered scripts preserve the experiment history. They are not all required to regenerate the selected final forecast. In particular, the final DS-13 artifact depends on the temporal feature files and the cross-fitted DS-12/DS-13 research outputs already stored in `reports/`.
+The numbered scripts preserve the experiment history. They are not all required to consume the selected final forecast. The reproducible order below separates the older baseline experiments from the selected temporal DS-13 pipeline.
 
-For a full research rerun, execute the relevant scripts in order and inspect each report before proceeding:
+**Baseline research (optional, computationally expensive):**
 
 ```powershell
 python src/05_model_training.py --features reports/features --out reports/model
+python src/06_error_analysis.py --features reports/features --out reports/error_analysis
 python src/07_cross_validation_calibration.py --features reports/features --out reports/cv_calibration
 python src/08_model_benchmark.py --features reports/features --out reports/model_benchmark
 python src/09_ensemble_optimization.py
+python src/10_final_forecast.py --features reports/features --data data --out submission
+```
+
+**Selected temporal DS-11 → DS-13 pipeline:**
+
+```powershell
 python src/11_model_improvement.py --iterations 250
 python src/12_objective_hyperparam_search.py
 python src/13_final_blend_forecast.py
 python src/14_ds13_advanced_models.py
+python src/15_ds13_final_forecast.py
+python src/16_validate_ds13.py
+python src/17_final_research.py
+python src/18_final_diagnostics.py
+python src/19_cross_fitted_segment_calibration.py
+python src/20_catboost_capacity_search.py
+python src/21_validate_submission.py
 ```
 
-`src/11_model_improvement.py` first builds `reports/features_temporal/` and then runs the grouped-fold comparison. Run it after DS-04 and before DS-12/DS-13 scripts. Some scripts are computationally expensive. The research artifacts in `reports/` document the completed experiments; rerunning them is not necessary just to consume the final CSV.
+`src/11_model_improvement.py` reads the base features from `reports/features/`, adds leakage-safe recency/velocity features using shipment history through **2026-11-29**, writes `reports/features_temporal/`, and runs the grouped-fold comparison. Run it after DS-04 and before DS-12/DS-13 scripts. The later research scripts use the saved cross-fitted outputs and final model artifacts. Some steps are computationally expensive; the committed reports and artifacts document the completed experiments, so rerunning the full research sequence is not necessary just to use the final CSV.
 
 ### 4.4 Regenerate and validate the selected DS-13 forecast
 
