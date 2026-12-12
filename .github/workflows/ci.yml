@@ -11,6 +11,8 @@ on:
 
 permissions:
   contents: read
+  pages: write
+  id-token: write
 
 concurrency:
   group: ci-${{ github.workflow }}-${{ github.ref }}
@@ -77,6 +79,9 @@ jobs:
       - name: Validate business rules and full output contract
         run: python src/22_validate_business_outputs.py
 
+      - name: Export and validate all 120,000 website forecasts
+        run: python src/23_export_site.py
+
       - name: Audit installed dependencies for known vulnerabilities
         run: pip-audit
 
@@ -100,4 +105,29 @@ jobs:
             submission/FORECAST_HANDOFF.md
           if-no-files-found: error
           retention-days: 14
+
+      - name: Configure GitHub Pages
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        uses: actions/configure-pages@v5
+
+      - name: Upload complete website
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        uses: actions/upload-pages-artifact@v4
+        with:
+          path: ./site
+
+  deploy-site:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: quality-and-integrity
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Deploy validated METRIX website
+        id: deployment
+        uses: actions/deploy-pages@v4
 
