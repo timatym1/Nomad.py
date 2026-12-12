@@ -48,7 +48,7 @@ jobs:
 
       - name: Lint forecast, business and test modules
         run: |
-          ruff check --select E4,E7,E9,F src/business_contract.py src/submission_contract.py src/21_validate_submission.py src/22_validate_business_outputs.py src/23_export_site.py src/runtime_config.py src/forecast_artifacts.py tests
+          ruff check --select E4,E7,E9,F src/business_contract.py src/submission_contract.py src/21_validate_submission.py src/22_validate_business_outputs.py src/23_export_site.py src/runtime_config.py src/forecast_artifacts.py src/forecast_metrics.py tests
 
       - name: Validate browser JavaScript syntax
         run: node --check site/app.js
