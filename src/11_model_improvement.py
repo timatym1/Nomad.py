@@ -13,6 +13,7 @@ from catboost import CatBoostRegressor
 
 from forecast_artifacts import save_candidate_forecast
 from runtime_config import get_thread_count
+from forecast_metrics import within_30pct_rate
 
 THREAD_COUNT = get_thread_count()
 from sklearn.model_selection import GroupKFold
@@ -24,7 +25,7 @@ def metrics(y, pred):
     return {
       'log_mae':float(np.mean(np.abs(np.log1p(p)-np.log1p(y)))),
       'wape':float(np.abs(y-p).sum()/max(y.sum(),1e-9)),
-      'within_30pct':float((np.abs(y-p)<=.30*np.maximum(y,1)).mean()),
+      'within_30pct':within_30pct_rate(y, p),
       'mae_units':float(np.mean(np.abs(y-p))),
       'prediction_mean':float(p.mean()), 'actual_mean':float(y.mean()),
       'prediction_sum':float(p.sum()), 'actual_sum':float(y.sum())
