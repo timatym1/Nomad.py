@@ -4,7 +4,10 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>METRIX — что и куда завезти</title>
-  <meta name="description" content="METRIX прогнозирует отгрузки по паре «точка × товар» и превращает прогноз в план для торгового представителя.">
+  <meta name="description" content="METRIX — система прогнозирования спроса и оптимизации ассортимента для дистрибуции. От данных к точным действиям в каждой торговой точке.">
+  <meta property="og:title" content="METRIX — Distribution Intelligence">
+  <meta property="og:description" content="Прогноз спроса. Оптимизация ассортимента. Решения для торговой команды.">
+  <meta property="og:type" content="website">
   <meta name="theme-color" content="#090e15">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%237ee2b8'/%3E%3Cpath d='M7 23V9l9 9 9-9v14' fill='none' stroke='%23090e15' stroke-width='3'/%3E%3C/svg%3E">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -14,7 +17,7 @@
 <body>
 <header class="top">
   <div class="wrap top-row">
-    <a class="brand" href="#top"><span class="mark">M</span>METRIX</a>
+    <a class="brand" href="#top" aria-label="METRIX — на главную"><span class="mark">M</span>METRIX<span class="brand-tag">DISTRIBUTION INTELLIGENCE</span></a>
     <button class="burger" aria-label="Меню" aria-expanded="false" aria-controls="nav"><span></span><span></span></button>
     <nav id="nav">
       <a href="#problem">Проблема</a>
@@ -23,6 +26,7 @@
       <a href="#analytics">Аналитика</a>
       <a href="#results">Результаты</a>
       <a href="#contact">Команда</a>
+      <a class="nav-cta" href="#demo">Попробовать демо <span aria-hidden="true">↗</span></a>
     </nav>
   </div>
 </header>
@@ -30,17 +34,25 @@
 <main id="top">
   <section class="hero wrap">
     <div>
-      <p class="eyebrow">Data Intelligence для дистрибуции</p>
+      <p class="eyebrow"><span class="pulse-dot"></span> DATA INTELLIGENCE <span class="eyebrow-divider">/</span> ДИСТРИБУЦИЯ</p>
       <h1>Знайте, что завезти в точку, <em>до того как отправить машину</em></h1>
       <p class="lead">METRIX оценивает, сколько штук в месяц возьмёт каждая торговая точка, и превращает прогноз в план для торгового представителя: куда поставить товар, что оставить и что проверить.</p>
       <div class="actions">
-        <a class="btn primary" href="#demo">Открыть демо</a>
+        <a class="btn primary" href="#demo">Исследовать демо <span aria-hidden="true">↗</span></a>
         <a class="btn" href="#results">Результаты модели</a>
       </div>
       <dl class="facts" id="facts"></dl>
     </div>
     <aside class="ticket" id="hero-card" aria-label="Пример рекомендации из плана"></aside>
   </section>
+
+  <div class="signal-strip wrap" aria-label="Ключевые возможности METRIX">
+    <div><span class="signal-index">01</span><b>DEMAND FORECAST</b><small>Прогноз спроса</small></div>
+    <span class="signal-line" aria-hidden="true"></span>
+    <div><span class="signal-index">02</span><b>SMART ASSORTMENT</b><small>Оптимизация ассортимента</small></div>
+    <span class="signal-line" aria-hidden="true"></span>
+    <div><span class="signal-index">03</span><b>FIELD EXECUTION</b><small>План действий команды</small></div>
+  </div>
 
   <section id="problem" class="wrap block">
     <p class="eyebrow">Проблема</p>
