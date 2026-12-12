@@ -1,4 +1,4 @@
-# Tested on 64-bit Python 3.11; bounded major versions for reproducible installs.
+# Intended for 64-bit Python 3.11; bounded major versions for reproducible installs.
 numpy>=1.26,<3
 pandas>=2.2,<3
 scipy>=1.11,<2
