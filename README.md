@@ -27,6 +27,9 @@ python -m venv .venv
 python -m pip install --upgrade pip
 python -m pip install -r requirements.txt -r requirements-dev.txt
 
+# Опционально: ограничить число потоков CatBoost (по умолчанию 4)
+$env:METRIX_THREADS = "2"
+
 # 1. Base features для validation, test и полной матрицы outlet × SKU
 python src/04_feature_engineering.py --data data --out reports/features
 
@@ -50,6 +53,8 @@ pytest -q
 ```
 
 Полный запуск включает обучение моделей. Если запускается только main.py, до него должны существовать валидные DS-13 forecast, full-matrix scoring и diagnostics.
+
+DS-11 сохраняет экспериментальный прогноз только в `submission/forecast_improved.csv` и не изменяет официальный `submission/forecast.csv`. Параметр `METRIX_THREADS` управляет числом потоков CatBoost одновременно в DS-11 и DS-13; для маломощного ноутбука можно установить `1` или `2`.
 
 ## Выходные файлы
 
