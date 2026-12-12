@@ -1,7 +1,7 @@
 # Intended for 64-bit Python 3.11; bounded major versions for reproducible installs.
 numpy>=2.4.6,<2.5
 pandas>=2.3.3,<3
-scipy>=1.18.1,<2
+scipy>=1.17.1,<1.18.1
 scikit-learn>=1.9.1,<2
 catboost>=1.2.10,<2
 matplotlib>=3.11.2,<4
