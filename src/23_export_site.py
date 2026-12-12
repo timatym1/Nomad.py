@@ -111,6 +111,52 @@ def do_not_sell_backtest(monthly, min_pack):
     return {"flagged": share_below(often & (gap >= 3)), "active": share_below(often & (gap < 3))}
 
 
+def validate_exported_site_data(out_dir, outlets, skus, reps):
+    """Проверяет, что сайт получил прогноз для каждой пары из полной матрицы."""
+    expected_skus = skus["sku_id"].astype(str).tolist()
+    expected_reps = reps["rep_id"].astype(str).tolist()
+    seen_outlets = set()
+    pair_count = 0
+
+    for rep_id in expected_reps:
+        path = out_dir / "rep" / f"{rep_id}.json"
+        if not path.is_file():
+            raise FileNotFoundError(f"Не создан файл данных торгового представителя: {path}")
+        records = json.loads(path.read_text(encoding="utf-8"))
+        for outlet in records:
+            outlet_id = str(outlet["id"])
+            if outlet_id in seen_outlets:
+                raise ValueError(f"Точка {outlet_id} экспортирована более одного раза")
+            seen_outlets.add(outlet_id)
+
+            pairs = outlet.get("pairs")
+            if not isinstance(pairs, list) or len(pairs) != len(expected_skus):
+                raise ValueError(
+                    f"Точка {outlet_id}: ожидалось {len(expected_skus)} SKU, "
+                    f"получено {len(pairs) if isinstance(pairs, list) else 'нет списка'}"
+                )
+            for index, pair in enumerate(pairs):
+                if len(pair) != 6:
+                    raise ValueError(f"Точка {outlet_id}, SKU {expected_skus[index]}: неверная схема пары")
+                prediction = pair[3]
+                if prediction is None or not np.isfinite(float(prediction)) or float(prediction) < 0:
+                    raise ValueError(
+                        f"Нет корректного прогноза для пары {outlet_id} × {expected_skus[index]}"
+                    )
+            pair_count += len(pairs)
+
+    if len(seen_outlets) != len(outlets):
+        raise ValueError(
+            f"Сайт содержит {len(seen_outlets)} точек; ожидалось {len(outlets)}"
+        )
+    expected_pairs = len(outlets) * len(skus)
+    if pair_count != expected_pairs:
+        raise ValueError(
+            f"Сайт содержит {pair_count:,} прогнозов; ожидалось {expected_pairs:,}"
+        )
+    return {"outlets": len(seen_outlets), "pairs": pair_count, "coverage_pct": 100.0}
+
+
 def main():
     outlets, skus, reps = read("data/outlets.csv"), read("data/skus.csv"), read("data/reps.csv")
     monthly = read("data/shipments_monthly.csv")
@@ -161,6 +207,7 @@ def main():
         "counts": {
             "outlets": len(outlets), "skus": len(skus), "reps": len(reps), "months": len(trend),
             "testPairs": len(forecast), "valPairs": len(oof), "matrix": len(categories),
+            "siteForecastPairs": len(full_scoring),
         },
         "quality": {"model": quality(check.actual, check.model), "base": quality(check.actual, check.base)},
         "success": success,
@@ -210,7 +257,12 @@ def main():
             })
         dump(f"rep/{rep_id}.json", data)
 
-    print(f"Готово: {len(rep_rows)} ТП, {len(outlets)} точек, данные в {OUT}")
+    site_check = validate_exported_site_data(OUT, outlets, skus, reps)
+    print(
+        f"Готово: {len(rep_rows)} ТП, {site_check['outlets']:,} точек, "
+        f"{site_check['pairs']:,} прогнозов, покрытие {site_check['coverage_pct']:.1f}%; "
+        f"данные в {OUT}"
+    )
 
 
 if __name__ == "__main__":
