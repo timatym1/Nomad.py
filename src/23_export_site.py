@@ -19,18 +19,22 @@ def read(path):
 def dump(name, data):
     path = OUT / name
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(data, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
+    path.write_text(json.dumps(data, ensure_ascii=False, separators=(",", ":"), allow_nan=False), encoding="utf-8")
 
 
 def quality(actual, pred):
     """Метрики кейса: ошибка в разах по ln(1+x), WAPE, доля в пределах ±30%."""
     actual, pred = np.asarray(actual, float), np.clip(np.asarray(pred, float), 0, None)
+    if actual.size == 0:
+        return {"times": None, "logMae": None, "wape": None, "within30": None}
     log_mae = float(np.mean(np.abs(np.log1p(pred) - np.log1p(actual))))
     within = within_30pct_rate(actual, pred) * 100
+    actual_total = float(actual.sum())
+    wape = float(np.abs(pred - actual).sum() / actual_total * 100) if actual_total > 0 else None
     return {
         "times": round(float(np.exp(log_mae)), 2),
         "logMae": round(log_mae, 4),
-        "wape": round(float(np.abs(pred - actual).sum() / actual.sum()) * 100, 1),
+        "wape": round(wape, 1) if wape is not None else None,
         "within30": round(float(within), 1),
     }
 
@@ -105,6 +109,8 @@ def do_not_sell_backtest(monthly, min_pack):
 
     def share_below(mask):
         index = past[mask].index
+        if len(index) == 0:
+            return None
         sold = future.reindex(index).fillna(0).to_numpy()
         packs = min_pack.reindex(index.get_level_values("sku_id")).to_numpy()
         return round(float((sold < packs).mean()) * 100, 1)
@@ -202,7 +208,10 @@ def main():
     success = {}
     for key in ("model", "base"):
         picked = 2 * check[key] >= check.min_pack
-        success[key] = {"picked": int(picked.sum()), "rate": round(float(ok[picked].mean()) * 100, 1)}
+        success[key] = {
+            "picked": int(picked.sum()),
+            "rate": round(float(ok[picked].mean()) * 100, 1) if picked.any() else None,
+        }
     by_group = [
         {"name": name, "model": quality(part.actual, part.model)["times"], "base": quality(part.actual, part.base)["times"]}
         for name, part in check.groupby("group")
@@ -233,7 +242,7 @@ def main():
         },
         "quality": {"model": quality(check.actual, check.model), "base": quality(check.actual, check.base)},
         "success": success,
-        "allPairsSuccess": round(float(ok.mean()) * 100, 1),
+        "allPairsSuccess": round(float(ok.mean()) * 100, 1) if len(ok) else None,
         "byGroup": sorted(by_group, key=lambda x: x["model"]),
         "bands": [
             {"name": str(r.target_band), "n": int(r.n), "actual": round(float(r.target_mean), 1), "model": round(float(r.prediction_mean), 1)}
