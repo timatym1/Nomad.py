@@ -7,7 +7,6 @@ import hashlib
 import json
 from pathlib import Path
 
-import numpy as np
 import pandas as pd
 from catboost import CatBoostClassifier, CatBoostRegressor
 from submission_contract import (
@@ -97,7 +96,7 @@ def main() -> int:
 
     print("PASS — forecast, feature manifest, diagnostics and model artifacts validated")
     print(f"Rows: {len(forecast):,}")
-    print(f"Unique outlet-SKU pairs: {len(actual_pairs.drop_duplicates()):,}")
+    print(f"Unique outlet-SKU pairs: {len(forecast[["outlet_id", "sku_id"]].drop_duplicates()):,}")
     print(
         f"Features: {len(feature_columns)} "
         f"({len(numeric_columns)} numeric, {len(categorical_columns)} categorical)"
