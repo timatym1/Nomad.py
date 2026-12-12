@@ -9,6 +9,11 @@ updates:
       python-dependencies:
         patterns:
           - "*"
+    ignore:
+      - dependency-name: numpy
+        versions: [">=2.5"]
+      - dependency-name: pandas
+        versions: [">=3"]
 
   - package-ecosystem: github-actions
     directory: /
