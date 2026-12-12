@@ -22,5 +22,7 @@ jobs:
         run: python -m pip install --upgrade pip && python -m pip install -r requirements.txt
       - name: Compile Python sources
         run: python -m compileall -q src
-      - name: Validate forecast contract
+      - name: Validate DS-13 artifacts and rollback
+        run: python src/16_validate_ds13.py
+      - name: Validate forecast contract, manifest and model files
         run: python src/21_validate_submission.py
