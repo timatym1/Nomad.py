@@ -96,7 +96,8 @@ def main() -> int:
 
     print("PASS — forecast, feature manifest, diagnostics and model artifacts validated")
     print(f"Rows: {len(forecast):,}")
-    print(f"Unique outlet-SKU pairs: {len(forecast[["outlet_id", "sku_id"]].drop_duplicates()):,}")
+    unique_pairs = forecast[["outlet_id", "sku_id"]].drop_duplicates().shape[0]
+    print(f"Unique outlet-SKU pairs: {unique_pairs:,}")
     print(
         f"Features: {len(feature_columns)} "
         f"({len(numeric_columns)} numeric, {len(categorical_columns)} categorical)"
