@@ -7,9 +7,13 @@ import hashlib
 import json
 from pathlib import Path
 
-import numpy as np
 import pandas as pd
 from catboost import CatBoostClassifier, CatBoostRegressor
+from submission_contract import (
+    validate_diagnostics,
+    validate_feature_manifest,
+    validate_forecast,
+)
 
 ROOT = Path(__file__).resolve().parents[1]
 EXPECTED_COLUMNS = ["outlet_id", "sku_id", "units_per_month"]
@@ -54,82 +58,22 @@ def main() -> int:
 
     test = pd.read_csv(test_path)
     forecast = pd.read_csv(args.forecast)
-    required_pair_columns = ["outlet_id", "sku_id"]
-    for column in required_pair_columns:
-        if column not in test.columns:
-            raise ValueError(f"test_pairs.csv is missing required column: {column}")
-    if forecast.columns.tolist() != EXPECTED_COLUMNS:
-        raise ValueError(
-            f"Forecast schema mismatch. Expected {EXPECTED_COLUMNS}, "
-            f"received {forecast.columns.tolist()}"
-        )
-    if len(test) != 4000:
-        raise ValueError(f"Expected 4,000 test pairs; found {len(test)}")
-    if len(forecast) != len(test):
-        raise ValueError(f"Forecast has {len(forecast)} rows; expected {len(test)}")
-
-    expected_pairs = test[required_pair_columns].reset_index(drop=True)
-    actual_pairs = forecast[required_pair_columns].reset_index(drop=True)
-    if expected_pairs.isna().any().any() or actual_pairs.isna().any().any():
-        raise ValueError("Outlet/SKU identifiers must not contain missing values")
-    if expected_pairs.duplicated().any():
-        raise ValueError("Source test_pairs.csv contains duplicate outlet-SKU pairs")
-    if actual_pairs.duplicated().any():
-        raise ValueError("Forecast contains duplicate outlet-SKU pairs")
-    if not actual_pairs.equals(expected_pairs):
-        mismatch = actual_pairs.ne(expected_pairs).any(axis=1)
-        first = int(np.flatnonzero(mismatch.to_numpy())[0])
-        raise ValueError(
-            "Forecast pair order/content differs from test_pairs.csv; "
-            f"first mismatch at zero-based row {first}"
-        )
-
-    values = pd.to_numeric(forecast["units_per_month"], errors="coerce").to_numpy(float)
-    if not np.isfinite(values).all():
-        raise ValueError("Forecast contains NaN or infinite predictions")
-    if (values < 0).any():
-        raise ValueError("Forecast contains negative predictions")
+    values = validate_forecast(test, forecast)
 
     feature_manifest = load_json(
         ROOT / "reports" / "features_temporal" / "feature_manifest.json"
     )
-    feature_columns = feature_manifest.get("feature_columns", [])
-    categorical_columns = feature_manifest.get("categorical_columns", [])
-    numeric_columns = feature_manifest.get("numeric_columns", [])
-    if not feature_columns or len(feature_columns) != len(set(feature_columns)):
-        raise ValueError("Feature manifest has missing or duplicate feature columns")
-    if set(numeric_columns).intersection(categorical_columns):
-        raise ValueError("Feature manifest numeric/categorical columns overlap")
-    if set(numeric_columns).union(categorical_columns) != set(feature_columns):
-        raise ValueError("Feature manifest does not classify every feature exactly once")
-    if feature_manifest.get("feature_count") != len(feature_columns):
-        raise ValueError("Feature manifest feature_count is inconsistent")
-    if feature_manifest.get("numeric_feature_count") != len(numeric_columns):
-        raise ValueError("Feature manifest numeric_feature_count is inconsistent")
-    if feature_manifest.get("categorical_feature_count") != len(categorical_columns):
-        raise ValueError("Feature manifest categorical_feature_count is inconsistent")
-    if feature_manifest.get("validation_target_used_in_features") is not False:
-        raise ValueError("Feature manifest does not confirm validation-target isolation")
-    if feature_manifest.get("target_used_in_temporal_features") is not False:
-        raise ValueError("Feature manifest does not confirm temporal-target isolation")
+    feature_columns, categorical_columns, numeric_columns = (
+        validate_feature_manifest(feature_manifest)
+    )
 
     diagnostics = load_json(ROOT / "submission" / "forecast_diagnostics_ds13.json")
-    if diagnostics.get("test_rows") != len(forecast):
-        raise ValueError("Forecast diagnostics test_rows does not match forecast.csv")
-    if diagnostics.get("feature_count") != len(feature_columns):
-        raise ValueError("Forecast diagnostics feature_count does not match feature manifest")
-    if diagnostics.get("categorical_features") != len(categorical_columns):
-        raise ValueError("Forecast diagnostics categorical count does not match feature manifest")
-    if diagnostics.get("test_order_matches_source") is not True:
-        raise ValueError("Diagnostics do not confirm source test-pair order")
-    if diagnostics.get("validation_target_used_in_features") is not False:
-        raise ValueError("Diagnostics do not confirm target-leakage protection")
-    weights = diagnostics.get("final_weights", {})
-    if not np.isclose(
-        float(weights.get("ds12_base", np.nan)) + float(weights.get("hurdle", np.nan)),
-        1.0,
-    ):
-        raise ValueError("Final blend weights must be present and sum to 1.0")
+    validate_diagnostics(
+        diagnostics,
+        forecast_rows=len(forecast),
+        feature_count=len(feature_columns),
+        categorical_count=len(categorical_columns),
+    )
 
     forecast_hash = sha256(args.forecast)
     expected_hash = diagnostics.get("forecast_sha256")
@@ -152,7 +96,8 @@ def main() -> int:
 
     print("PASS — forecast, feature manifest, diagnostics and model artifacts validated")
     print(f"Rows: {len(forecast):,}")
-    print(f"Unique outlet-SKU pairs: {len(actual_pairs.drop_duplicates()):,}")
+    unique_pairs = forecast[["outlet_id", "sku_id"]].drop_duplicates().shape[0]
+    print(f"Unique outlet-SKU pairs: {unique_pairs:,}")
     print(
         f"Features: {len(feature_columns)} "
         f"({len(numeric_columns)} numeric, {len(categorical_columns)} categorical)"
