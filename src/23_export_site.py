@@ -113,20 +113,34 @@ def do_not_sell_backtest(monthly, min_pack):
     return {"flagged": share_below(often & (gap >= 3)), "active": share_below(often & (gap < 3))}
 
 
-def validate_exported_site_data(out_dir, outlets, skus, reps):
-    """Проверяет, что сайт получил прогноз для каждой пары из полной матрицы."""
+def validate_exported_site_data(out_dir, outlets, skus, reps, full_scoring):
+    """Проверяет покрытие, ownership и точное соответствие forecast каждому SKU."""
     expected_skus = skus["sku_id"].astype(str).tolist()
     expected_reps = reps["rep_id"].astype(str).tolist()
+    owner_by_outlet = dict(zip(outlets["outlet_id"].astype(str), outlets["rep_id"].astype(str)))
     seen_outlets = set()
     pair_count = 0
+
+    if set(owner_by_outlet.values()) - set(expected_reps):
+        raise ValueError("В outlets.csv найдены торговые представители, отсутствующие в reps.csv")
 
     for rep_id in expected_reps:
         path = out_dir / "rep" / f"{rep_id}.json"
         if not path.is_file():
             raise FileNotFoundError(f"Не создан файл данных торгового представителя: {path}")
         records = json.loads(path.read_text(encoding="utf-8"))
+        if not isinstance(records, list):
+            raise ValueError(f"Файл {path} должен содержать JSON-массив точек")
+
         for outlet in records:
             outlet_id = str(outlet["id"])
+            if outlet_id not in owner_by_outlet:
+                raise ValueError(f"Неизвестная торговая точка {outlet_id} в файле {path.name}")
+            if owner_by_outlet[outlet_id] != rep_id:
+                raise ValueError(
+                    f"Точка {outlet_id} принадлежит ТП {owner_by_outlet[outlet_id]}, "
+                    f"но экспортирована в файл {rep_id}"
+                )
             if outlet_id in seen_outlets:
                 raise ValueError(f"Точка {outlet_id} экспортирована более одного раза")
             seen_outlets.add(outlet_id)
@@ -138,19 +152,24 @@ def validate_exported_site_data(out_dir, outlets, skus, reps):
                     f"получено {len(pairs) if isinstance(pairs, list) else 'нет списка'}"
                 )
             for index, pair in enumerate(pairs):
-                if len(pair) != 6:
-                    raise ValueError(f"Точка {outlet_id}, SKU {expected_skus[index]}: неверная схема пары")
+                sku_id = expected_skus[index]
+                if not isinstance(pair, list) or len(pair) != 6:
+                    raise ValueError(f"Точка {outlet_id}, SKU {sku_id}: неверная схема пары")
                 prediction = pair[3]
                 if prediction is None or not np.isfinite(float(prediction)) or float(prediction) < 0:
+                    raise ValueError(f"Нет корректного прогноза для пары {outlet_id} × {sku_id}")
+                expected_prediction = full_scoring.get((outlet_id, sku_id))
+                if expected_prediction is None or not np.isclose(
+                    float(prediction), float(expected_prediction), rtol=0, atol=0.011
+                ):
                     raise ValueError(
-                        f"Нет корректного прогноза для пары {outlet_id} × {expected_skus[index]}"
+                        f"Прогноз в сайте не совпадает с full scoring для пары {outlet_id} × {sku_id}"
                     )
             pair_count += len(pairs)
 
-    if len(seen_outlets) != len(outlets):
-        raise ValueError(
-            f"Сайт содержит {len(seen_outlets)} точек; ожидалось {len(outlets)}"
-        )
+    if seen_outlets != set(owner_by_outlet):
+        missing = sorted(set(owner_by_outlet) - seen_outlets)[:10]
+        raise ValueError(f"Сайт не экспортировал все точки; отсутствуют: {missing}")
     expected_pairs = len(outlets) * len(skus)
     if pair_count != expected_pairs:
         raise ValueError(
@@ -259,7 +278,7 @@ def main():
             })
         dump(f"rep/{rep_id}.json", data)
 
-    site_check = validate_exported_site_data(OUT, outlets, skus, reps)
+    site_check = validate_exported_site_data(OUT, outlets, skus, reps, full_scoring)
     print(
         f"Готово: {len(rep_rows)} ТП, {site_check['outlets']:,} точек, "
         f"{site_check['pairs']:,} прогнозов, покрытие {site_check['coverage_pct']:.1f}%; "
