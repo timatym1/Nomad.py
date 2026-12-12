@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import argparse
-import hashlib
 import json
 from pathlib import Path
 
@@ -13,6 +12,7 @@ from submission_contract import (
     validate_diagnostics,
     validate_feature_manifest,
     validate_forecast,
+    sha256_file,
 )
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -23,14 +23,6 @@ MODEL_FILES = {
     "catboost_hurdle_classifier_final.cbm": CatBoostClassifier,
     "catboost_positive_demand_final.cbm": CatBoostRegressor,
 }
-
-
-def sha256(path: Path) -> str:
-    digest = hashlib.sha256()
-    with path.open("rb") as stream:
-        for chunk in iter(lambda: stream.read(1024 * 1024), b""):
-            digest.update(chunk)
-    return digest.hexdigest()
 
 
 def load_json(path: Path) -> dict:
@@ -75,7 +67,7 @@ def main() -> int:
         categorical_count=len(categorical_columns),
     )
 
-    forecast_hash = sha256(args.forecast)
+    forecast_hash = sha256_file(args.forecast)
     expected_hash = diagnostics.get("forecast_sha256")
     if not expected_hash or forecast_hash != expected_hash:
         raise ValueError("Forecast SHA-256 does not match the DS-13 diagnostics")

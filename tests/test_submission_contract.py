@@ -14,6 +14,7 @@ from submission_contract import (  # noqa: E402
     validate_diagnostics,
     validate_feature_manifest,
     validate_forecast,
+    sha256_file,
 )
 
 
@@ -52,6 +53,7 @@ def diagnostics() -> dict:
         "test_order_matches_source": True,
         "validation_target_used_in_features": False,
         "final_weights": {"ds12_base": 0.75, "hurdle": 0.25},
+        "forecast_sha256": "a" * 64,
     }
 
 
@@ -127,6 +129,8 @@ def test_valid_diagnostics(diagnostics):
         {"ds12_base": 0.8, "hurdle": 0.3},
         {"ds12_base": float("nan"), "hurdle": 0.25},
         {"ds12_base": 0.75},
+        {"ds12_base": -0.1, "hurdle": 1.1},
+        {"ds12_base": 1.2, "hurdle": -0.2},
     ],
 )
 def test_diagnostics_reject_invalid_blend_weights(diagnostics, weights):
@@ -138,3 +142,18 @@ def test_diagnostics_reject_invalid_blend_weights(diagnostics, weights):
 def test_diagnostics_rejects_row_mismatch(diagnostics):
     with pytest.raises(ValueError, match="test_rows"):
         validate_diagnostics(diagnostics, 3, 2, 1)
+
+
+def test_diagnostics_rejects_missing_or_malformed_forecast_hash(diagnostics):
+    for bad_hash in (None, "abc", "A" * 64, "g" * 64):
+        invalid = {**diagnostics, "forecast_sha256": bad_hash}
+        with pytest.raises(ValueError, match="SHA-256"):
+            validate_diagnostics(invalid, 2, 2, 1)
+
+
+def test_sha256_file_reads_content_in_chunks(tmp_path):
+    artifact = tmp_path / "forecast.csv"
+    artifact.write_bytes(b"metrix-forecast")
+    import hashlib
+
+    assert sha256_file(artifact) == hashlib.sha256(b"metrix-forecast").hexdigest()
