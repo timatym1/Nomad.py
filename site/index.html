@@ -22,6 +22,7 @@
     <nav id="nav">
       <a href="#problem">Проблема</a>
       <a href="#solution">Решение</a>
+      <a href="#architecture">Как работает</a>
       <a href="#demo">Демо</a>
       <a href="#analytics">Аналитика</a>
       <a href="#results">Результаты</a>
@@ -77,14 +78,14 @@
   </section>
 
   <section id="architecture" class="wrap block">
-    <p class="eyebrow">Архитектура AI / ML</p>
-    <h2>Один прогноз — два связанных решения</h2>
+    <p class="eyebrow">Как работает METRIX</p>
+    <h2>От истории поставок — к понятному плану действий</h2>
     <ol class="pipeline">
-      <li><b>Data</b><span>Точки, товары, представители, отгрузки и возвраты за 12 месяцев, размеченные пары</span></li>
-      <li><b>Feature Engineering</b><span>99 признаков: формат точки, активность за 1, 3 и 6 месяцев, возвраты, группы товаров</span></li>
-      <li><b>ML Forecasting</b><span>CatBoost: 75% ансамбль регрессий и 25% модель «будет ли отгрузка × сколько»</span></li>
-      <li><b>Business Optimizer</b><span>Без пар с историей; прогноз за 2 месяца не меньше минимальной партии; топ-15 по выручке</span></li>
-      <li><b>Recommendations</b><span>Категории точек, план для представителя, сводки для супервайзера</span></li>
+      <li><b>Изучаем историю</b><span>Собираем картину по торговым точкам, товарам и прошлым поставкам.</span></li>
+      <li><b>Находим закономерности</b><span>Учитываем формат точки, ассортимент, сезонность и динамику отгрузок.</span></li>
+      <li><b>Оцениваем спрос</b><span>Рассчитываем ожидаемый объём поставок для каждой пары «точка × товар».</span></li>
+      <li><b>Расставляем приоритеты</b><span>Отбираем перспективные новые размещения с учётом ограничений команды.</span></li>
+      <li><b>Формируем план</b><span>Показываем представителю, что предложить, сохранить или перепроверить.</span></li>
     </ol>
   </section>
 
@@ -142,7 +143,7 @@
   </section>
 
   <section id="results" class="wrap block">
-    <p class="eyebrow">Результаты ML</p>
+    <p class="eyebrow">Качество прогноза</p>
     <h2>Проверено на парах, которые модель не видела при обучении</h2>
     <p class="intro" id="results-intro"></p>
     <div class="kpis" id="quality-kpis"></div>
@@ -157,14 +158,6 @@
       <h3>Ограничения, о которых мы говорим прямо</h3>
       <ul id="limits"></ul>
     </article>
-  </section>
-
-  <section id="tech" class="wrap block">
-    <p class="eyebrow">Технологии</p>
-    <h2>Что используется в проекте</h2>
-    <ul class="tags">
-      <li>Python 3.11</li><li>pandas</li><li>NumPy</li><li>CatBoost</li><li>scikit-learn</li><li>LightGBM и XGBoost — в сравнении моделей</li><li>pytest</li><li>GitHub Actions</li><li>GitHub Pages</li><li>HTML, CSS, JavaScript без библиотек</li>
-    </ul>
   </section>
 
   <section id="transparency" class="wrap block">
@@ -186,7 +179,13 @@
       <a class="btn" href="https://github.com/timatym1/Nomad.py/blob/main/submission/forecast_method.md" target="_blank" rel="noopener">Методология</a>
       <a class="btn" href="https://github.com/timatym1/Nomad.py/blob/main/reports/final_research/FINAL_DECISION.md" target="_blank" rel="noopener">Выбор модели</a>
     </div>
-    <p class="team">Команда Nomad · <a href="https://github.com/timatym1" target="_blank" rel="noopener">@timatym1</a> · <a href="https://github.com/iskrapower" target="_blank" rel="noopener">@iskrapower</a> · <a href="https://github.com/timatym1/Nomad.py/issues" target="_blank" rel="noopener">Задать вопрос</a></p>
+    <div class="team-heading"><p class="eyebrow">Люди за проектом</p><h3>Команда METRIX</h3><p class="team-note">Открытая работа над решением — от исследования данных до бизнес-рекомендаций.</p></div>
+    <div class="contributors">
+      <a class="contributor" href="https://github.com/timatym1" target="_blank" rel="noopener"><img src="https://github.com/timatym1.png" alt="GitHub avatar timatym1" loading="lazy"><span><b>timatym1</b><small>GitHub contributor</small></span><span class="contributor-arrow">↗</span></a>
+      <a class="contributor" href="https://github.com/iskrapower" target="_blank" rel="noopener"><img src="https://github.com/iskrapower.png" alt="GitHub avatar iskrapower" loading="lazy"><span><b>iskrapower</b><small>GitHub contributor</small></span><span class="contributor-arrow">↗</span></a>
+      <a class="contributor" href="https://github.com/Ciph3rWrAyth" target="_blank" rel="noopener"><img src="https://github.com/Ciph3rWrAyth.png" alt="GitHub avatar Ciph3rWrAyth" loading="lazy"><span><b>Ciph3rWrAyth</b><small>GitHub contributor</small></span><span class="contributor-arrow">↗</span></a>
+    </div>
+    <p class="team">Открытый проект · <a href="https://github.com/timatym1/Nomad.py/graphs/contributors" target="_blank" rel="noopener">Все контрибьюторы на GitHub</a> · <a href="https://github.com/timatym1/Nomad.py/issues" target="_blank" rel="noopener">Задать вопрос</a></p>
   </section>
 </main>
 
