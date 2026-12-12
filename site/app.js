@@ -54,7 +54,7 @@ function repData(id) {
 
 // Горизонтальные столбцы: rows = [{label, series: [{value, text, kind, tip}]}]
 function bars(target, rows) {
-  const max = Math.max(...rows.flatMap((r) => r.series.map((s) => s.value)));
+  const max = Math.max(1, ...rows.flatMap((r) => r.series.map((s) => s.value)));
   $(target).replaceChildren(
     el("div", { className: "bars" }, ...rows.map((row) =>
       el("div", { className: "bar-row" },
