@@ -1,0 +1,35 @@
+{
+  "stage": "DS-10 final forecast",
+  "model": "CatBoostRegressor",
+  "config": {
+    "iterations": 450,
+    "depth": 6,
+    "learning_rate": 0.035,
+    "loss_function": "MAE on log1p(target)",
+    "l2_leaf_reg": 5.0,
+    "random_seed": 42
+  },
+  "training_rows": 2000,
+  "test_rows": 4000,
+  "feature_count": 57,
+  "categorical_feature_count": 6,
+  "test_order_matches_source": true,
+  "validation_target_used_in_features": false,
+  "prediction_summary": {
+    "min": 0.31987624,
+    "p25": 3.5397339625,
+    "median": 6.220008985,
+    "mean": 8.3327914055,
+    "p75": 10.196287625,
+    "p95": 21.758079030999983,
+    "max": 119.56786494,
+    "zero_count": 0
+  },
+  "versions": {
+    "python": "3.13.5",
+    "pandas": "2.2.3",
+    "numpy": "2.3.5",
+    "catboost": "1.2.8"
+  },
+  "forecast_sha256": "f96c3801d1d4e54b5157fb44765accfd6b96aa60a9fd721f62751757497ab432"
+}

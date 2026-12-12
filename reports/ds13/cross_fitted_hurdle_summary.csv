@@ -1,0 +1,2 @@
+candidate,weights,log_mae,wape,within_30pct,prediction_mean
+hurdle,"0.25,0.25,0.25,0.25,0.25",0.5603610022770635,0.6090366771725766,0.3175,8.834371370988157

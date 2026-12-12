@@ -1,0 +1,7 @@
+.venv/
+__pycache__/
+*.py[cod]
+.DS_Store
+.vscode/
+# Keep source data out of public repositories unless the case rules explicitly allow it.
+data/*.csv
