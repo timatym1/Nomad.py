@@ -1,41 +1,53 @@
-# Forecast methodology — DS-11 improved candidate
+# Final forecast methodology — DS-13
 
-## Objective
-Predict `units_per_month` for 4,000 outlet–SKU placement pairs. The source records are shipments into outlets, not consumer sell-out; forecasts should therefore be interpreted as expected replenishment/shipments rather than direct point-of-sale demand.
+## 1. Objective and target
 
-## Data and leakage controls
-- Historical shipment window ends 2026-11-29.
-- Validation contains 2,000 labelled outlet–SKU pairs; test contains 4,000 unlabelled pairs.
-- Historical positive shipments and returns are kept as separate quantities.
-- Validation target values are never used to build historical features.
-- All model comparisons use the same five `GroupKFold` folds grouped by `outlet_id`, so the same outlet does not appear in both training and validation within a fold.
+Estimate units_per_month for the 4,000 pairs in data/test_pairs.csv and for the complete outlet × SKU universe used by the optimizer. The target represents distributor shipments into outlets, not point-of-sale sell-out.
 
-## Model
-- CatBoostRegressor, depth 6, learning rate 0.035, L2 leaf regularization 5, seed 42.
-- Target transform: `log1p(units_per_month)`.
-- Loss: RMSE on transformed target.
-- Final refit: all 2,000 labelled rows, 240 iterations (rounded mean best iteration across temporal-feature folds).
-- Features: 99 total, including 42 added temporal/recency features.
+## 2. Data and leakage controls
 
-## Added temporal features
-- Positive shipment totals over latest 1, 3 and 6 months for outlet, SKU and outlet×SKU group.
-- Recent activity and return-volume indicators.
-- Smoothed 1-vs-3 and 3-vs-6 month shipment velocity ratios.
-- Months since last observed shipment for outlet and SKU.
+- 2,000 labelled validation pairs and 4,000 unlabelled test pairs.
+- Historical feature cutoff: 2026-11-29.
+- Positive shipments and returns are represented separately in temporal aggregates.
+- Validation targets are not used to construct temporal features.
+- Model comparisons use five GroupKFold folds grouped by outlet_id.
+- Fold imputers are fitted on each training partition and applied to that fold's validation partition.
+- Hidden test labels are unavailable; hidden-test accuracy is not claimed.
 
-## Grouped out-of-fold results
+## 3. Selected DS-13 model
 
-| Feature set | Features | Log-MAE ↓ | WAPE ↓ | Within ±30% ↑ |
-|---|---:|---:|---:|---:|
-| Original | 57 | 0.570617 | 61.7455% | 29.90% |
-| Temporal | 99 | **0.563688** | **61.0024%** | **30.70%** |
+The final blend is:
 
-All three metrics improve on identical folds. The change is meaningful but modest: Log-MAE improves by 0.00693, WAPE by 0.74 percentage points, and within-±30% by 0.80 percentage points. These are cross-validation estimates, not hidden-test scores.
+- **75% DS-12 base ensemble:** 60% CatBoost log-target RMSE + 40% CatBoost log-target MAE.
+- **25% hurdle component:** CatBoost estimates P(units_per_month > 0); a positive-only CatBoost regressor estimates the conditional positive quantity. Hurdle estimate = probability × conditional quantity.
 
-## Remaining risks
-- New outlets (n=300): Log-MAE 0.6107, WAPE 62.99%, within ±30% 26.67%.
-- Key accounts (n=18): the validation sample is too small for a stable segment conclusion; the observed metrics are volatile and should not drive a separate model.
-- The target is shipment-based, not sell-out. A model cannot remove uncertainty caused by stock availability, ordering cadence, promotions, or retailer inventory that is not present in the source data.
+Regressors use log1p(units_per_month); predictions are transformed back with expm1 and constrained to be non-negative. The hurdle blend weight was selected through cross-fitting.
 
-## Output
-`forecast.csv` contains 4,000 nonnegative predictions in the exact order of `test_pairs.csv`, with columns `outlet_id,sku_id,units_per_month`. Predictions are not rounded or adjusted to `min_pack`; that belongs to the business placement-plan logic.
+The same trained models and imputation statistics generate:
+- 4,000 rows in forecast.csv.
+- 120,000 rows in business_scoring_forecast.csv.
+
+The official forecast is checked against the matching subset of the full scoring matrix. Both artifacts have separate SHA-256 digests in forecast_diagnostics_ds13.json.
+
+## 4. Out-of-fold comparison
+
+| Candidate | Log-MAE ↓ | WAPE ↓ | Within ±30% ↑ |
+|---|---:|---:|---:|
+| DS-12 base ensemble | 0.562002 | 60.9524% | 31.10% |
+| **DS-13 cross-fitted blend** | **0.560361** | **60.9037%** | **31.75%** |
+| DS-14 advanced candidate (not selected) | 0.559047 | 60.5680% | 31.70% |
+
+DS-13 was retained under the strict all-metrics-improve rule. DS-14 improved Log-MAE and WAPE but reduced Within ±30% from 31.75% to 31.70%, so it was not selected. The DS-13 gain over DS-12 is modest.
+
+## 5. Known limitations
+
+- High-volume validation pairs are underpredicted: for the 68 pairs with target 50+, actual mean was 147.76 versus predicted mean 41.85.
+- Chain outlets: actual mean 307.11 versus predicted mean 105.37.
+- New outlets: actual mean 13.17 versus predicted mean 7.43.
+- The data does not include outlet inventory, stock-outs, promotions or sell-out. These unobserved factors limit forecast accuracy.
+
+## 6. Submission integrity
+
+forecast.csv must contain exactly 4,000 unique pairs in test-pair order. business_scoring_forecast.csv must cover the full outlet × SKU Cartesian matrix exactly once. Predictions must be finite and non-negative. Neither artifact is rounded or clipped to min_pack.
+
+The generator writes both SHA-256 digests only after saving all model artifacts. The submission validator checks both digests, schemas, pair coverage, test-subset equality, feature manifest and CatBoost artifacts.

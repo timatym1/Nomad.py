@@ -3,16 +3,18 @@
 from __future__ import annotations
 
 import argparse
-import hashlib
 import json
 from pathlib import Path
 
+import numpy as np
 import pandas as pd
+from business_contract import load_business_scoring_forecast
 from catboost import CatBoostClassifier, CatBoostRegressor
 from submission_contract import (
     validate_diagnostics,
     validate_feature_manifest,
     validate_forecast,
+    sha256_file,
 )
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -23,14 +25,6 @@ MODEL_FILES = {
     "catboost_hurdle_classifier_final.cbm": CatBoostClassifier,
     "catboost_positive_demand_final.cbm": CatBoostRegressor,
 }
-
-
-def sha256(path: Path) -> str:
-    digest = hashlib.sha256()
-    with path.open("rb") as stream:
-        for chunk in iter(lambda: stream.read(1024 * 1024), b""):
-            digest.update(chunk)
-    return digest.hexdigest()
 
 
 def load_json(path: Path) -> dict:
@@ -75,10 +69,29 @@ def main() -> int:
         categorical_count=len(categorical_columns),
     )
 
-    forecast_hash = sha256(args.forecast)
+    forecast_hash = sha256_file(args.forecast)
     expected_hash = diagnostics.get("forecast_sha256")
     if not expected_hash or forecast_hash != expected_hash:
         raise ValueError("Forecast SHA-256 does not match the DS-13 diagnostics")
+
+    outlets = pd.read_csv(args.data / "outlets.csv").to_dict(orient="records")
+    skus = pd.read_csv(args.data / "skus.csv").to_dict(orient="records")
+    business_scoring_path = ROOT / "submission" / "business_scoring_forecast.csv"
+    business_scoring = load_business_scoring_forecast(
+        business_scoring_path,
+        outlets,
+        skus,
+        ROOT / "submission" / "forecast_diagnostics_ds13.json",
+    )
+    test_keys = [
+        (str(row.outlet_id), str(row.sku_id))
+        for row in test.itertuples(index=False)
+    ]
+    scoring_test_values = np.asarray(
+        [business_scoring[key] for key in test_keys], dtype=float
+    )
+    if not np.allclose(scoring_test_values, values, rtol=0, atol=1e-8):
+        raise ValueError("Official test forecast differs from the full-matrix DS-13 subset")
 
     if not args.skip_model_check:
         for name, model_class in MODEL_FILES.items():
@@ -105,6 +118,8 @@ def main() -> int:
     print(f"Prediction range: {values.min():.6f} .. {values.max():.6f}")
     print(f"Prediction mean: {values.mean():.6f}")
     print(f"SHA-256: {forecast_hash}")
+    print(f"Full-matrix scoring rows: {len(business_scoring):,}")
+    print(f"Business scoring SHA-256: {diagnostics['business_scoring_sha256']}")
     return 0
 
 

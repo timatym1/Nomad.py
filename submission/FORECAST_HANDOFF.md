@@ -1,60 +1,40 @@
-# Forecast handoff — Participant 1 → Participant 2
+# DS-13 forecast handoff — official forecast + optimizer matrix
 
-## Source of truth
+## Official source of truth
 
-Use `submission/forecast.csv` from the `data-science` branch.
+- submission/forecast.csv: 4,000 official test pairs.
+- submission/business_scoring_forecast.csv: full 120,000-row outlet × SKU matrix used by categories and placement ranking.
+- submission/forecast_diagnostics_ds13.json: SHA-256 digests and model metadata for both files.
 
-Schema:
-- `outlet_id`: outlet key
-- `sku_id`: SKU key
-- `units_per_month`: predicted average monthly shipments for Jan–Feb 2027
+The official 4,000-row forecast must equal the matching subset of the full scoring matrix. Both files use the same final DS-13 models and preprocessing. Join by composite key (outlet_id, sku_id), not by row position.
 
-There must be one row per test pair. Join using the composite key `(outlet_id, sku_id)`; never rely on CSV row position.
+## Component boundaries
 
-## Safe integration example
+- DS-13 owns the official forecast and the full-matrix scoring artifact.
+- The business optimizer owns categories, current/stale classification, candidate exclusions and representative allocation.
+- The optimizer must use the DS-13 full-matrix scores; do not replace them with the old median baseline.
+- main.py validates both checksums and the test-subset equality. It must never overwrite either scoring artifact.
 
-```python
-import pandas as pd
+## Business constraints
 
-forecast = pd.read_csv("submission/forecast.csv")
-candidates = pd.read_csv("your_placement_candidates.csv")
+- Preserve units_per_month as the model output.
+- For two-month pack feasibility, calculate expected_units_2m = 2 * units_per_month.
+- Enforce expected_units_2m >= min_pack for a new placement using the exported two-decimal quantity.
+- Exclude pairs already present in shipment history.
+- Exclude every pair in val_pairs.csv.
+- Assign each placement only to the representative responsible for that outlet.
+- Limit new placements to 15 per representative.
+- Do not round the official forecast or clip it to min_pack.
 
-keys = ["outlet_id", "sku_id"]
-if forecast.duplicated(keys).any():
-    raise ValueError("Forecast keys are not unique")
-
-plan_input = candidates.merge(
-    forecast,
-    on=keys,
-    how="left",
-    validate="one_to_one",
-    indicator=True,
-)
-
-if (plan_input["_merge"] != "both").any():
-    missing = plan_input.loc[plan_input["_merge"] != "both", keys]
-    raise ValueError(f"Missing forecast for {len(missing)} placement candidates")
-
-plan_input = plan_input.drop(columns="_merge")
-plan_input["expected_units_2m"] = 2.0 * plan_input["units_per_month"]
-```
-
-## Business rules belong in the optimizer
-
-- Keep `units_per_month` unchanged as the model output.
-- Use `expected_units_2m = 2 * units_per_month` when the business rule asks for expected quantity over both months.
-- Compare the two-month expected quantity with `min_pack` in the optimizer's feasibility/penalty logic.
-- Do not round the model forecast or replace it with `min_pack`.
-- Enforce the maximum new placements per representative in the placement optimizer.
-- Exclude already-shipped outlet-SKU pairs and validation pairs from new-placement recommendations.
-- Keep forecast uncertainty visible; the validation results show material underprediction in the high-demand segment and weaker performance for new outlets.
-
-## Validation before handoff
+## Validation
 
 From repository root:
 
-```bash
+```powershell
 python src/21_validate_submission.py
+python main.py
+python src/22_validate_business_outputs.py
+pytest -q
 ```
 
-The validator checks the exact output schema, 4,000-row count, source-pair order, uniqueness, finite/non-negative predictions, final model files and leakage metadata (when present).
+The integrated validator checks both DS-13 digests, full matrix coverage, official forecast subset equality, duplicate plan pairs, rep ownership, new-placement exclusions, min-pack feasibility, per-rep limits, current/stale thresholds and balanced category coverage.
