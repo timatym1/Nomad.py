@@ -1,5 +1,10 @@
 const $ = (selector) => document.querySelector(selector);
-const fmt = (n, digits = 0) => n.toLocaleString("ru-RU", { maximumFractionDigits: digits });
+const fmt = (n, digits = 0) => {
+  const value = Number(n);
+  return Number.isFinite(value)
+    ? value.toLocaleString("ru-RU", { maximumFractionDigits: digits })
+    : "—";
+};
 const money = (n) => (n >= 1e6 ? `${fmt(n / 1e6, 1)} млн ₸` : `${fmt(n)} ₸`);
 const MONTHS = ["янв", "фев", "мар", "апр", "май", "июн", "июл", "авг", "сен", "окт", "ноя", "дек"];
 const FEATURES = {
