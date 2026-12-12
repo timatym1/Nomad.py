@@ -152,12 +152,23 @@ function judge(pair, sku) {
   if (status === 2) return { kind: "new", title: "Рекомендуем поставить", units, label: "прогноз, штук в месяц" };
   if (status === 1) return { kind: "current", title: "Уже берут — держать в ассортименте", units, label: "в среднем за 12 месяцев, штук в месяц" };
   if (status === 3) return { kind: "stop", title: "Не продавать без проверки", units: null, label: "последние 3 месяца и дольше отгрузок не было" };
-  if (test !== null && !active) {
-    return 2 * test >= sku.minPack
-      ? { kind: "none", title: "Возможный кандидат вне топ-15", units: test, label: "прогноз, штук в месяц" }
-      : { kind: "weak", title: "Ставить не стоит: меньше минимальной партии", units: test, label: "прогноз, штук в месяц" };
+  if (test !== null) {
+    if (2 * test >= sku.minPack) {
+      return {
+        kind: "none",
+        title: active ? "Есть история: прогноз доступен, пара вне плана" : "Кандидат вне топ-15",
+        units: test,
+        label: "полный прогноз модели, штук в месяц",
+      };
+    }
+    return {
+      kind: "weak",
+      title: active ? "Есть история: прогноз ниже минимальной партии" : "Прогноз ниже минимальной партии",
+      units: test,
+      label: "полный прогноз модели, штук в месяц",
+    };
   }
-  return { kind: "none", title: active ? "Есть отгрузки, но в плане пары нет" : "В плане этой пары нет", units: null, label: "прогноз по этой паре не опубликован" };
+  return { kind: "none", title: "Прогноз для пары не загружен", units: null, label: "требуется проверить экспорт данных" };
 }
 
 function reasons(pair, sku, outlet) {
@@ -298,7 +309,7 @@ function renderTeam() {
 
 function renderNumbers() {
   const { counts: c, quality: q, plan, success } = data;
-  $("#facts").replaceChildren(...[[c.outlets, "торговых точек"], [c.skus, "товаров"], [c.matrix, "пар «точка × товар»"], [c.reps, "представителей"]]
+  $("#facts").replaceChildren(...[[c.outlets, "торговых точек"], [c.skus, "товаров"], [c.matrix, "пар «точка × товар»"], [c.siteForecastPairs, "прогнозов на сайте"], [c.reps, "представителей"]]
     .map(([value, label]) => el("div", {}, el("dt", {}, fmt(value)), el("dd", {}, label))));
 
   $("#baseline-callout").textContent =
