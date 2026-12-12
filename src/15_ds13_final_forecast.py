@@ -167,7 +167,7 @@ backup_path = OUT / "forecast_ds12_backup.csv"
 if forecast_path.exists() and not backup_path.exists():
     shutil.copy2(forecast_path, backup_path)
 
-forecast.to_csv(forecast_path, index=False, float_format="%.8f")
+forecast.to_csv(forecast_path, index=False, float_format="%.8f", lineterminator="\\n")
 forecast_check = pd.read_csv(forecast_path)
 if (
     len(forecast_check) != 4000
@@ -190,6 +190,7 @@ business_scoring.to_csv(
     business_scoring_path,
     index=False,
     float_format="%.8f",
+    lineterminator="\\n",
 )
 business_check = pd.read_csv(business_scoring_path)
 
