@@ -29,6 +29,8 @@ def add_temporal_features(base_dir:Path, feature_dir:Path, out_dir:Path):
     val=pd.read_csv(feature_dir/'validation_features.csv')
     test=pd.read_csv(feature_dir/'test_features.csv')
     raw=pd.read_csv(base_dir/'data/shipments.csv',parse_dates=['date'])
+    # Freeze the feature window at the case cutoff; later appended rows must not leak.
+    raw=raw.loc[raw['date'].le(pd.Timestamp('2026-11-29'))].copy()
     skus=pd.read_csv(base_dir/'data/skus.csv')[['sku_id','group']]
     raw['month']=raw.date.dt.to_period('M').astype(str)
     raw['ship_units']=raw.units.where(raw.doc_type.eq('отгрузка') & raw.units.gt(0),0)
@@ -58,8 +60,6 @@ def add_temporal_features(base_dir:Path, feature_dir:Path, out_dir:Path):
     # Last observed shipment month at outlet and SKU levels.
     last_o=pm.loc[pm.ship_units.gt(0)].groupby('outlet_id').month.max().rename('outlet_last_ship_month').reset_index()
     last_s=pm.loc[pm.ship_units.gt(0)].groupby('sku_id').month.max().rename('sku_last_ship_month').reset_index()
-    for frame in (val,test):
-      frame.merge(outlet,on='outlet_id',how='left').merge(sku,on='sku_id',how='left')
     def enrich(frame):
       z=frame.merge(outlet,on='outlet_id',how='left').merge(sku,on='sku_id',how='left')
       z=z.merge(group,on=['outlet_id','group'],how='left').merge(last_o,on='outlet_id',how='left').merge(last_s,on='sku_id',how='left')
@@ -86,9 +86,13 @@ def add_temporal_features(base_dir:Path, feature_dir:Path, out_dir:Path):
     added=[c for c in val2.columns if c not in val.columns and c not in ('units_per_month',)]
     feature_cols=manifest['feature_columns']+added
     cat_cols=manifest['categorical_columns']
+    numeric_cols=[c for c in feature_cols if c not in cat_cols]
     manifest.update({'feature_columns':feature_cols,'categorical_columns':cat_cols,
-                     'numeric_columns':[c for c in feature_cols if c not in cat_cols],
-                     'feature_count':len(feature_cols),'added_temporal_features':added,
+                     'numeric_columns':numeric_cols,
+                     'feature_count':len(feature_cols),
+                     'numeric_feature_count':len(numeric_cols),
+                     'categorical_feature_count':len(cat_cols),
+                     'added_temporal_features':added,
                      'target_used_in_temporal_features':False})
     (out_dir/'feature_manifest.json').write_text(json.dumps(manifest,ensure_ascii=False,indent=2),encoding='utf-8')
     return val2,test2,manifest
