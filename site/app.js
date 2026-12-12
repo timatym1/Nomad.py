@@ -147,28 +147,53 @@ function showTip(event) {
 
 // Что советует система по паре [категория, статус, штуки, прогноз test, история, тенге из плана]
 function judge(pair, sku) {
-  const [, status, units, test, history] = pair;
+  const [, status, planUnits, modelForecast, history] = pair;
   const active = history ? history.filter((v) => v > 0).length : 0;
-  if (status === 2) return { kind: "new", title: "Рекомендуем поставить", units, label: "прогноз, штук в месяц" };
-  if (status === 1) return { kind: "current", title: "Уже берут — держать в ассортименте", units, label: "в среднем за 12 месяцев, штук в месяц" };
-  if (status === 3) return { kind: "stop", title: "Не продавать без проверки", units: null, label: "последние 3 месяца и дольше отгрузок не было" };
-  if (test !== null) {
-    if (2 * test >= sku.minPack) {
-      return {
-        kind: "none",
-        title: active ? "Есть история: прогноз доступен, пара вне плана" : "Кандидат вне топ-15",
-        units: test,
-        label: "полный прогноз модели, штук в месяц",
-      };
-    }
+  const hasForecast = modelForecast !== null && Number.isFinite(Number(modelForecast));
+
+  if (status === 2) {
     return {
-      kind: "weak",
-      title: active ? "Есть история: прогноз ниже минимальной партии" : "Прогноз ниже минимальной партии",
-      units: test,
-      label: "полный прогноз модели, штук в месяц",
+      kind: "new",
+      title: "Рекомендуем поставить",
+      units: planUnits,
+      label: "объём новой постановки по плану, штук в месяц",
+      modelForecast: hasForecast ? modelForecast : null,
     };
   }
-  return { kind: "none", title: "Прогноз для пары не загружен", units: null, label: "требуется проверить экспорт данных" };
+  if (status === 1) {
+    return {
+      kind: "current",
+      title: "Уже берут — держать в ассортименте",
+      units: planUnits,
+      label: "объём по текущему плану, штук в месяц",
+      modelForecast: hasForecast ? modelForecast : null,
+    };
+  }
+  if (status === 3) {
+    return {
+      kind: "stop",
+      title: "Не продавать без дополнительной проверки",
+      units: hasForecast ? modelForecast : null,
+      label: "полный прогноз модели, штук в месяц",
+      modelForecast: hasForecast ? modelForecast : null,
+    };
+  }
+  if (hasForecast) {
+    return {
+      kind: 2 * modelForecast >= sku.minPack ? "none" : "weak",
+      title: active ? "Пара вне плана: прогноз модели доступен" : "Кандидат вне текущего плана",
+      units: modelForecast,
+      label: "полный прогноз модели, штук в месяц",
+      modelForecast,
+    };
+  }
+  return {
+    kind: "none",
+    title: "Прогноз для пары не загружен",
+    units: null,
+    label: "требуется проверить экспорт данных",
+    modelForecast: null,
+  };
 }
 
 function reasons(pair, sku, outlet) {
@@ -208,9 +233,12 @@ async function renderDemo() {
     el("span", { className: `badge ${result.kind}` }, result.title),
     el("div", { className: "big" }, hasUnits ? fmt(result.units, 1) : "—", el("small", {}, result.label)),
     el("div", { className: "meta" },
-      el("div", {}, el("span", {}, "Выручка в месяц"), el("b", {}, hasUnits ? money(pair[5] ?? Math.round(result.units * sku.price)) : "—")),
+      el("div", {}, el("span", {}, pair[5] !== null ? "Сумма по плану" : "Оценка по каталожной цене"), el("b", {}, hasUnits ? money(pair[5] ?? Math.round(result.units * sku.price)) : "—")),
       el("div", {}, el("span", {}, "Вес в месяц"), el("b", {}, hasUnits ? `${fmt(result.units * sku.weight, 1)} кг` : "—")),
-      el("div", {}, el("span", {}, "Мин. партия"), el("b", {}, `${sku.minPack} шт`))),
+      el("div", {}, el("span", {}, "Мин. партия"), el("b", {}, `${sku.minPack} шт`)),
+      ...(result.modelForecast !== null
+        ? [el("div", {}, el("span", {}, "Отдельный прогноз модели"), el("b", {}, `${fmt(result.modelForecast, 1)} шт/мес`))]
+        : [])),
     level,
     el("ul", { className: "why" }, ...reasons(pair, sku, outlet).map((text) => el("li", {}, text))),
   );
@@ -220,8 +248,14 @@ async function renderDemo() {
     const month = MONTHS[Number(t.month.slice(5)) - 1];
     return { label: month, value, text: value ? fmt(value) : "0", tip: `${month} ${t.month.slice(0, 4)}: ${fmt(value)} шт` };
   });
-  if (result.units !== null && (pair[1] === 2 || pair[3] !== null)) {
-    items.push({ label: "прогн.", value: result.units, text: fmt(result.units), kind: "forecast", tip: `Прогноз на январь–февраль 2027: ${fmt(result.units, 1)} шт в месяц` });
+  if (result.modelForecast !== null) {
+    items.push({
+      label: "модель",
+      value: result.modelForecast,
+      text: fmt(result.modelForecast),
+      kind: "forecast",
+      tip: `Полный прогноз модели: ${fmt(result.modelForecast, 1)} шт в месяц`,
+    });
   }
   columns("#history", items);
   $("#history-note").textContent = history && history.some((v) => v > 0)
@@ -266,12 +300,27 @@ async function setupDemo() {
   const found = scenarios.map(([name, test]) => [name, find(outlets, test)]).filter(([, at]) => at);
   $("#scenarios").replaceChildren(...found.map(([name, [o, s]]) => {
     const button = el("button", { type: "button" }, name);
-    button.onclick = () => { show("R01", o, s); button.setAttribute("aria-pressed", "true"); };
+    button.onclick = () => {
+      for (const item of $("#scenarios").children) item.setAttribute("aria-pressed", "false");
+      show("R01", o, s);
+      button.setAttribute("aria-pressed", "true");
+    };
     return button;
   }));
-  const [, [o, s]] = found[0];
-  heroCard(outlets[o], data.skus[s], outlets[o].pairs[s]);
-  $("#scenarios").firstChild.click();
+
+  const fallback = found[0]?.[1] || [0, 0];
+  const [o, s] = fallback;
+  const firstOutlet = outlets[o];
+  const firstSku = data.skus[s];
+  if (!firstOutlet || !firstSku || !firstOutlet.pairs?.[s]) {
+    throw new Error("В демо нет доступной пары «торговая точка × товар»");
+  }
+  heroCard(firstOutlet, firstSku, firstOutlet.pairs[s]);
+  if ($("#scenarios").firstChild) {
+    $("#scenarios").firstChild.click();
+  } else {
+    show("R01", o, s);
+  }
 }
 
 function heroCard(outlet, sku, pair) {
