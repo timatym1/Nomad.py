@@ -2,6 +2,12 @@
 
 Хакатон XCELERATE, 12–13 декабря 2026. Полный текст кейса — в case.md.
 
+## Команда и участники
+
+- [@timatym1](https://github.com/timatym1)
+- [@iskrapower](https://github.com/iskrapower)
+- [@Ciph3rWrAyth](https://github.com/Ciph3rWrAyth)
+
 ## Архитектура решения
 
 Решение использует один финальный DS-13 прогноз для двух задач:
