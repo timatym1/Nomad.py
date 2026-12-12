@@ -129,6 +129,8 @@ def test_valid_diagnostics(diagnostics):
         {"ds12_base": 0.8, "hurdle": 0.3},
         {"ds12_base": float("nan"), "hurdle": 0.25},
         {"ds12_base": 0.75},
+        {"ds12_base": -0.1, "hurdle": 1.1},
+        {"ds12_base": 1.2, "hurdle": -0.2},
     ],
 )
 def test_diagnostics_reject_invalid_blend_weights(diagnostics, weights):
