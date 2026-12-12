@@ -118,6 +118,7 @@ def validate_exported_site_data(out_dir, outlets, skus, reps, full_scoring):
     expected_skus = skus["sku_id"].astype(str).tolist()
     expected_reps = reps["rep_id"].astype(str).tolist()
     owner_by_outlet = dict(zip(outlets["outlet_id"].astype(str), outlets["rep_id"].astype(str)))
+    scoring_by_key = {(str(outlet_id), str(sku_id)): value for (outlet_id, sku_id), value in full_scoring.items()}
     seen_outlets = set()
     pair_count = 0
 
@@ -158,7 +159,7 @@ def validate_exported_site_data(out_dir, outlets, skus, reps, full_scoring):
                 prediction = pair[3]
                 if prediction is None or not np.isfinite(float(prediction)) or float(prediction) < 0:
                     raise ValueError(f"Нет корректного прогноза для пары {outlet_id} × {sku_id}")
-                expected_prediction = full_scoring.get((outlet_id, sku_id))
+                expected_prediction = scoring_by_key.get((outlet_id, sku_id))
                 if expected_prediction is None or not np.isclose(
                     float(prediction), float(expected_prediction), rtol=0, atol=0.011
                 ):
