@@ -11,6 +11,9 @@ import pandas as pd
 from catboost import CatBoostClassifier, CatBoostRegressor
 
 from submission_contract import sha256_file
+from runtime_config import get_thread_count
+
+THREAD_COUNT = get_thread_count()
 
 ROOT = Path(__file__).resolve().parents[1]
 FEATURES = ROOT / "reports" / "features_temporal"
@@ -87,7 +90,7 @@ for name, loss, iterations in (
         l2_leaf_reg=5,
         verbose=False,
         allow_writing_files=False,
-        thread_count=-1,
+        thread_count=THREAD_COUNT,
     )
     model.fit(X_train, np.log1p(target), cat_features=categorical, verbose=False)
 
@@ -114,7 +117,7 @@ classifier = CatBoostClassifier(
     random_seed=42,
     verbose=False,
     allow_writing_files=False,
-    thread_count=-1,
+    thread_count=THREAD_COUNT,
     auto_class_weights="Balanced",
 )
 classifier.fit(
@@ -134,7 +137,7 @@ positive_regressor = CatBoostRegressor(
     random_seed=43,
     verbose=False,
     allow_writing_files=False,
-    thread_count=-1,
+    thread_count=THREAD_COUNT,
 )
 positive_regressor.fit(
     X_train.iloc[positive_indices],
