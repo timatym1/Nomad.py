@@ -90,3 +90,29 @@ def test_export_validator_rejects_missing_outlet(export_fixture):
     (out_dir / "rep" / "R2.json").write_text("[]", encoding="utf-8")
     with pytest.raises(ValueError, match="не экспортировал все точки"):
         validate_exported_site_data(out_dir, outlets, skus, reps, scoring)
+
+
+
+def test_quality_handles_empty_and_zero_actual_without_nan():
+    assert export_site.quality([], []) == {
+        "times": None,
+        "logMae": None,
+        "wape": None,
+        "within30": None,
+    }
+    zero_actual = export_site.quality([0.0, 0.0], [0.0, 2.0])
+    assert zero_actual["wape"] is None
+    assert zero_actual["times"] is not None
+
+
+def test_do_not_sell_backtest_marks_empty_cohorts_as_unavailable():
+    monthly = pd.DataFrame(columns=["month", "outlet_id", "sku_id", "units"])
+    min_pack = pd.Series([10], index=["S1"])
+    result = export_site.do_not_sell_backtest(monthly, min_pack)
+    assert result == {"flagged": None, "active": None}
+
+
+def test_json_dump_rejects_non_finite_numbers(tmp_path, monkeypatch):
+    monkeypatch.setattr(export_site, "OUT", tmp_path)
+    with pytest.raises(ValueError, match="Out of range float values"):
+        export_site.dump("invalid.json", {"metric": float("nan")})
