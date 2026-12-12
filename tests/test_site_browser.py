@@ -48,9 +48,13 @@ def test_site_loads_data_and_primary_demo_controls_work(site_url):
             "(options) => options.map((option) => option.value)"
         )
         assert len(reps) >= 2
+        expected_outlets = page.request.get(
+            f"{site_url}/data/rep/{reps[1]}.json"
+        ).json()
         page.locator("#d-rep").select_option(reps[1])
         page.wait_for_function(
-            "() => document.querySelector('#d-outlet').options.length >= 1"
+            "(count) => document.querySelectorAll('#d-outlet option').length === count",
+            arg=len(expected_outlets),
         )
         if page.locator("#d-outlet option").count() > 1:
             page.locator("#d-outlet").select_option(index=1)
