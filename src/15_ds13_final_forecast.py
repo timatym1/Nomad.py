@@ -6,6 +6,7 @@ import shutil
 import numpy as np
 import pandas as pd
 from catboost import CatBoostClassifier, CatBoostRegressor
+from submission_contract import sha256_file
 
 ROOT=Path(__file__).resolve().parents[1]
 FEAT=ROOT/'reports/features_temporal'; DATA=ROOT/'data'; OUT=ROOT/'submission'; OUT.mkdir(exist_ok=True)
@@ -74,7 +75,11 @@ summary={'stage':'DS-13 final cross-fitted DS12+hurdle blend','base_model':'60% 
  'mean':float(check.units_per_month.mean()),'p95':float(check.units_per_month.quantile(.95)),
  'max':float(check.units_per_month.max())},'test_order_matches_source':True,
  'validation_target_used_in_features':False,'rollback_file':backup.name}
-(OUT/'forecast_diagnostics_ds13.json').write_text(json.dumps(summary,ensure_ascii=False,indent=2),encoding='utf-8')
+# Save every model artifact before publishing diagnostics as the completed-run marker.
 clf.save_model(str(OUT/'catboost_hurdle_classifier_final.cbm'))
 pos_reg.save_model(str(OUT/'catboost_positive_demand_final.cbm'))
+summary['forecast_sha256'] = sha256_file(path)
+(OUT/'forecast_diagnostics_ds13.json').write_text(
+    json.dumps(summary, ensure_ascii=False, indent=2), encoding='utf-8'
+)
 print(json.dumps(summary,ensure_ascii=False,indent=2))
