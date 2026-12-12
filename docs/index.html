@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Nomad: план торгового представителя</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header>
+    <h1>Что и куда завезти</h1>
+    <label>Торговый представитель <select id="rep"></select></label>
+  </header>
+  <main>
+    <section id="cards" class="cards"></section>
+    <nav id="tabs">
+      <button data-action="new">Новые постановки</button>
+      <button data-action="current">Уже берут</button>
+      <button data-action="do_not_sell">Сюда не продавать</button>
+    </nav>
+    <input id="search" type="search" placeholder="Поиск: точка, тип или товар">
+    <div class="scroll"><table><thead id="head"></thead><tbody id="rows"></tbody></table></div>
+    <button id="more" hidden></button>
+    <h2 id="team-title"></h2>
+    <div class="scroll"><table><thead id="team-head"></thead><tbody id="team-rows"></tbody></table></div>
+  </main>
+  <footer>Прогноз отгрузок в точку, а не продаж с полки. Тенге посчитаны по каталожной цене. Данные синтетические.</footer>
+  <script src="app.js"></script>
+</body>
+</html>

@@ -1,0 +1,24 @@
+* { box-sizing: border-box; }
+body { margin: 0; font: 15px/1.45 "Segoe UI", system-ui, sans-serif; background: #f5f6f8; color: #1c2230; }
+header { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between; padding: 16px 24px; background: #14213d; color: #fff; }
+h1 { margin: 0; font-size: 22px; }
+h2 { font-size: 18px; margin: 32px 0 8px; }
+main, footer { max-width: 1200px; margin: 0 auto; padding: 16px 24px; }
+footer { color: #667; font-size: 13px; }
+select, input, button { font: inherit; padding: 8px 12px; border: 1px solid #c9ced8; border-radius: 8px; background: #fff; color: #1c2230; }
+button { cursor: pointer; }
+.cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; }
+.card { background: #fff; border-radius: 12px; padding: 16px; box-shadow: 0 1px 3px rgba(0, 0, 0, .08); }
+.card strong { display: block; font-size: 30px; }
+.card span { color: #667; font-size: 13px; }
+nav { display: flex; flex-wrap: wrap; gap: 8px; margin: 20px 0 12px; }
+nav button[aria-pressed="true"] { background: #fca311; border-color: #fca311; font-weight: 600; }
+input { width: 100%; max-width: 360px; margin-bottom: 12px; }
+.scroll { overflow-x: auto; background: #fff; border-radius: 12px; }
+table { width: 100%; border-collapse: collapse; }
+th, td { text-align: left; padding: 8px 12px; border-bottom: 1px solid #eceef2; vertical-align: top; }
+th { font-size: 13px; color: #667; white-space: nowrap; }
+#team-rows tr { cursor: pointer; }
+#team-rows tr:hover, #team-rows tr.selected { background: #fff3dc; }
+#team-rows tr.total { font-weight: 600; cursor: default; }
+#more { margin-top: 12px; }
