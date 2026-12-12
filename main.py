@@ -11,6 +11,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent / "src"))
 from business_contract import (  # noqa: E402
     grouped_fold_indices,
+    is_key_account_flag,
     load_business_scoring_forecast,
     load_official_forecast,
     validate_business_outputs,
@@ -141,7 +142,7 @@ def main():
     for s in skus:
         sid = s["sku_id"]
         scores = [(oid, business_scoring[(oid, sid)]) for oid in all_outlet_ids
-                  if not int(outlet[oid].get("is_key_account", "0") or 0)]
+                  if not is_key_account_flag(outlet[oid].get("is_key_account", "0"))]
         scores.sort(key=lambda x: (x[1], x[0]))
         n = len(scores)
         # Four ordered, SKU-specific potential categories; local rank gives
@@ -152,7 +153,7 @@ def main():
             category_for[(oid, sid)] = cat
             categories.append({"outlet_id": oid, "sku_id": sid, "category": cat})
         for oid in all_outlet_ids:
-            if int(outlet[oid].get("is_key_account", "0") or 0):
+            if is_key_account_flag(outlet[oid].get("is_key_account", "0")):
                 category_for[(oid, sid)] = f"{sid}_KA"
                 categories.append({"outlet_id": oid, "sku_id": sid, "category": f"{sid}_KA"})
     write_csv(OUT / "categories.csv", ["outlet_id", "sku_id", "category"], categories)
