@@ -2,7 +2,7 @@
 
 ## Source of truth
 
-Use `submission/forecast.csv` from the `ds-part` branch.
+Use `submission/forecast.csv` from the `data-science` branch.
 
 Schema:
 - `outlet_id`: outlet key
