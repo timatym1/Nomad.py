@@ -170,7 +170,7 @@ def run_cv(val, manifest, out, folds=5, iterations=250):
     final_iterations=max(100,int(round(summary.loc[summary.feature_set.eq('temporal'),'mean_best_iteration'].iloc[0])))
     final=CatBoostRegressor(iterations=final_iterations,depth=6,learning_rate=.035,
         loss_function='RMSE',random_seed=SEED,l2_leaf_reg=5,verbose=False,
-        allow_writing_files=False,thread_count=4)
+        allow_writing_files=False,thread_count=THREAD_COUNT)
     final.fit(Xall,np.log1p(y),cat_features=cats,verbose=False)
     # Use matching temporal test features generated in main().
     test=pd.read_csv('reports/features_temporal/test_features.csv')
