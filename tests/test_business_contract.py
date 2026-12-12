@@ -322,6 +322,7 @@ def test_site_export_validator_requires_every_outlet_sku_forecast(tmp_path):
 
     outlets = pd.DataFrame({
         "outlet_id": ["O1", "O2"],
+        "rep_id": ["R1", "R2"],
     })
     skus = pd.DataFrame({"sku_id": ["S1", "S2"]})
     reps = pd.DataFrame({"rep_id": ["R1", "R2"]})
@@ -335,7 +336,8 @@ def test_site_export_validator_requires_every_outlet_sku_forecast(tmp_path):
         {"id": "O2", "pairs": [["P1", 0, 0, 3.0, [], None], ["P2", 0, 0, 4.0, [], None]]}
     ]), encoding="utf-8")
 
-    assert module.validate_exported_site_data(tmp_path, outlets, skus, reps) == {
+    full_scoring = {("O1", "S1"): 1.0, ("O1", "S2"): 2.0, ("O2", "S1"): 3.0, ("O2", "S2"): 4.0}
+    assert module.validate_exported_site_data(tmp_path, outlets, skus, reps, full_scoring) == {
         "outlets": 2, "pairs": 4, "coverage_pct": 100.0
     }
 
@@ -343,5 +345,5 @@ def test_site_export_validator_requires_every_outlet_sku_forecast(tmp_path):
     invalid[0]["pairs"][1][3] = None
     (rep_dir / "R2.json").write_text(json.dumps(invalid), encoding="utf-8")
     with pytest.raises(ValueError, match="Нет корректного прогноза"):
-        module.validate_exported_site_data(tmp_path, outlets, skus, reps)
+        module.validate_exported_site_data(tmp_path, outlets, skus, reps, full_scoring)
 
