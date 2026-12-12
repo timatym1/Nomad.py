@@ -1,6 +1,7 @@
 # METRIX — Participant 1: Data Science & Forecasting
 
-> **Branch:** `data-science`  
+> **Default branch:** `main`  
+> **Data Science workstream:** merged from `data-science`  
 > **Forecast target:** `units_per_month` for 4,000 outlet–SKU pairs  
 > **Forecast horizon:** January–February 2027  
 > **Selected candidate:** DS-13 (75% DS-12 ensemble + 25% hurdle component)
@@ -30,7 +31,8 @@ submission/
   forecast_report.md  Earlier DS-10 report (historical reference)
   FORECAST_HANDOFF.md Contract for participant 2
   *.cbm               Final CatBoost model artifacts
-requirements.txt      Python dependencies
+requirements.txt      Runtime Python dependencies
+requirements-dev.txt  Test, lint and security-audit tools
 ```
 
 ## 3. Environment setup (Windows / VS Code)
@@ -181,3 +183,35 @@ Placement constraints (such as the per-representative placement cap and exclusio
 - `submission/forecast_method.md` — methodology.
 - `submission/FORECAST_HANDOFF.md` — downstream integration contract.
 - `src/21_validate_submission.py` — final submission QA.
+
+
+## 10. CI/CD, quality gates and security
+
+This is a Python forecasting/research repository. Its deliverable is a validated CSV and model artifacts, so it does **not** need a web-app deployment pipeline or automatic production deployment.
+
+GitHub Actions checks pull requests into `main` and pushes to `main`:
+
+- dependency consistency (`pip check`);
+- Ruff static checks on the submission contract and its tests;
+- Python compilation and automated unit tests;
+- DS-13 rollback-artifact and final-submission validation;
+- installed dependency vulnerability audit (`pip-audit`).
+
+Additional repository automation:
+
+- **CodeQL** performs Python static security analysis on PRs and the default branch, with a weekly scheduled scan.
+- **Dependency Review** checks dependency changes on pull requests.
+- **Dependabot** proposes weekly Python dependency and GitHub Actions updates.
+- **DS forecast integrity** remains available for the legacy `data-science` branch and manual runs.
+
+Install development tooling locally when working on tests:
+
+```powershell
+python -m pip install -r requirements-dev.txt
+pytest -q
+ruff check --select E4,E7,E9,F src/submission_contract.py src/21_validate_submission.py tests
+python -m pip check
+pip-audit
+```
+
+A green workflow means the committed artifacts pass the automated checks; it does not prove hidden-test accuracy or guarantee a competition result. Merge only after reviewing the PR diff and all required checks. The `main` ruleset requires a pull request and one approval; repository administrators may have a bypass capability, so use the review process deliberately.
