@@ -115,12 +115,12 @@ def prepare(df, cols, cats, med=None):
     X[nums]=X[nums].fillna(med)
     return X,med
 
-def run_cv(val, manifest, out, folds=5, iterations=250):
+def run_cv(val, manifest, out, folds=5, iterations=250, root=Path(".")):
     """Fair same-fold comparison: original vs temporal features, log-target RMSE."""
     out.mkdir(parents=True, exist_ok=True)
-    original_path=Path('reports/features/validation_features.csv')
+    original_path=root/'reports/features/validation_features.csv'
     original=pd.read_csv(original_path)
-    original_manifest=json.loads(Path('reports/features/feature_manifest.json').read_text(encoding='utf-8'))
+    original_manifest=json.loads((root/'reports/features/feature_manifest.json').read_text(encoding='utf-8'))
     datasets=[('original',original,original_manifest),('temporal',val,manifest)]
     y=val.units_per_month.to_numpy(float)
     split=list(GroupKFold(n_splits=folds).split(val,y,val.outlet_id))
@@ -174,14 +174,14 @@ def run_cv(val, manifest, out, folds=5, iterations=250):
         allow_writing_files=False,thread_count=THREAD_COUNT)
     final.fit(Xall,np.log1p(y),cat_features=cats,verbose=False)
     # Use matching temporal test features generated in main().
-    test=pd.read_csv('reports/features_temporal/test_features.csv')
+    test=pd.read_csv(root/'reports/features_temporal/test_features.csv')
     Xt,_=prepare(test,cols,cats,med)
     test_pred=np.expm1(final.predict(Xt)).clip(0,None)
     forecast=test[['outlet_id','sku_id','pair_row_id']].copy()
     forecast['units_per_month']=test_pred
     forecast=forecast.sort_values('pair_row_id').drop(columns='pair_row_id')
-    save_candidate_forecast(forecast, Path('submission'))
-    final.save_model('submission/catboost_improved.cbm')
+    save_candidate_forecast(forecast, root/'submission')
+    final.save_model(str(root/'submission/catboost_improved.cbm'))
     pd.DataFrame({'feature':cols,'importance':final.get_feature_importance()}).sort_values(
         'importance',ascending=False).to_csv(out/'feature_importance.csv',index=False)
 
@@ -212,6 +212,6 @@ def main():
     ap=argparse.ArgumentParser(); ap.add_argument('--root',default='.'); ap.add_argument('--folds',type=int,default=5); ap.add_argument('--iterations',type=int,default=250)
     a=ap.parse_args(); root=Path(a.root); out=root/'reports/model_improvement'; featout=root/'reports/features_temporal'; (root/'submission').mkdir(parents=True,exist_ok=True)
     val,test,manifest=add_temporal_features(root,root/'reports/features',featout)
-    summary=run_cv(val,manifest,out,a.folds,a.iterations)
+    summary=run_cv(val,manifest,out,a.folds,a.iterations,root=root)
     print('\nBEST\n',summary.head(6).to_string(index=False))
 if __name__=='__main__': main()
