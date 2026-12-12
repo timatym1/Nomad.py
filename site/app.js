@@ -83,7 +83,8 @@ function scatter() {
   if (!width) return;
   const height = Math.min(360, Math.max(260, width * 0.66));
   const pad = { left: 44, right: 10, top: 10, bottom: 34 };
-  const top = Math.log1p(Math.max(...data.scatter.flat()));
+  const maxValue = Math.max(0, ...data.scatter.flat());
+  const top = Math.max(1, Math.log1p(maxValue));
   const x = (v) => pad.left + (Math.log1p(v) / top) * (width - pad.left - pad.right);
   const y = (v) => height - pad.bottom - (Math.log1p(v) / top) * (height - pad.top - pad.bottom);
   const ns = "http://www.w3.org/2000/svg";
