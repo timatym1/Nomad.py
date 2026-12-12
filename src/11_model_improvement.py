@@ -28,6 +28,7 @@ def metrics(y, pred):
 def add_temporal_features(base_dir:Path, feature_dir:Path, out_dir:Path):
     val=pd.read_csv(feature_dir/'validation_features.csv')
     test=pd.read_csv(feature_dir/'test_features.csv')
+    all_pairs=pd.read_csv(feature_dir/'all_features.csv')
     raw=pd.read_csv(base_dir/'data/shipments.csv',parse_dates=['date'])
     # Freeze the feature window at the case cutoff; later appended rows must not leak.
     raw=raw.loc[raw['date'].le(pd.Timestamp('2026-11-29'))].copy()
@@ -78,10 +79,11 @@ def add_temporal_features(base_dir:Path, feature_dir:Path, out_dir:Path):
         z[col+'_gap']=z[col+'_gap'].fillna(12).clip(0,12)
       z=z.drop(columns=['outlet_last_ship_month','sku_last_ship_month'])
       return z
-    val2=enrich(val); test2=enrich(test)
+    val2=enrich(val); test2=enrich(test); all2=enrich(all_pairs)
     out_dir.mkdir(parents=True,exist_ok=True)
     val2.to_csv(out_dir/'validation_features.csv',index=False)
     test2.to_csv(out_dir/'test_features.csv',index=False)
+    all2.to_csv(out_dir/'all_features.csv',index=False)
     manifest=json.loads((feature_dir/'feature_manifest.json').read_text(encoding='utf-8'))
     added=[c for c in val2.columns if c not in val.columns and c not in ('units_per_month',)]
     feature_cols=manifest['feature_columns']+added
@@ -93,7 +95,8 @@ def add_temporal_features(base_dir:Path, feature_dir:Path, out_dir:Path):
                      'numeric_feature_count':len(numeric_cols),
                      'categorical_feature_count':len(cat_cols),
                      'added_temporal_features':added,
-                     'target_used_in_temporal_features':False})
+                     'target_used_in_temporal_features':False,
+                     'all_rows':int(len(all2))})
     (out_dir/'feature_manifest.json').write_text(json.dumps(manifest,ensure_ascii=False,indent=2),encoding='utf-8')
     return val2,test2,manifest
 

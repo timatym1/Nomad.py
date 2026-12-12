@@ -1,19 +1,16 @@
-# Метод решения metrix
+# Integrated METRIX solution
 
-## Решение
-Прогноз строится по проверочным парам, устроенным как будущие новые постановки. Для каждого SKU используется медианный спрос в разрезе типа и местности точки, сглаженный к SKU-уровню; профиль точки по долям групп корректирует прогноз в ограниченном диапазоне. Модель прозрачна и воспроизводима; она не предполагает, что похожесть одинаково работает для всех товаров.
+## Forecast and optimizer scores
+The same DS-13 CatBoost blend produces the official 4,000-row forecast and the full 120,000-row outlet × SKU scoring matrix. The optimizer uses the full-matrix scores for category assignment and new-placement ranking. The official test forecast must match the corresponding full-matrix rows exactly within numerical tolerance.
 
-## Данные и очистка
-Использованы `outlets.csv`, `skus.csv`, `reps.csv`, `shipments_monthly.csv`, `val_pairs.csv`, `test_pairs.csv`. Отрицательные месячные нетто-отгрузки трактуются как возвраты и обрезаются на нуле при расчёте профиля. `current` требует повторной активности; один тихий месяц не считается отсутствием спроса.
+## Categories
+For each SKU, non-key-account outlets are ranked by DS-13 predicted shipment volume and divided into four balanced potential bands P1–P4. Key accounts receive a separate KA category.
 
-## Категории
-Для каждого SKU обычные точки делятся на 4 равные по числу магазинов ранговые группы прогнозного потенциала: P1 (самый низкий) — P4 (самый высокий); ключевые клиенты получают KA. Категории меняются от SKU к SKU и имеют прямую деловую интерпретацию.
+## New-placement recommendations
+Candidates exclude all outlet-SKU pairs with shipment history and every validation pair. Each recommendation belongs to the outlet's assigned representative, respects the 15-new-placement cap, and passes two-month min_pack feasibility using the exported two-decimal quantity.
 
-## Проверка
-На `val_pairs`: средняя абсолютная ошибка по log1p = 0.7000; WAPE = 0.740; прогноз/факт = 0.893. Это оценка для выбранного простого метода; сравнение с базовым ноутбуком следует проводить на тех же парах при защите.
+## Current and do_not_sell
+Current status requires at least two active shipment months and a latest active month less than three months before the historical cutoff. do_not_sell requires at least two active months and a gap of at least three months.
 
-## Рекомендации и риски
-Новые постановки не включают пары из истории или `val_pairs`, относятся к своему ТП и ограничены 15 на представителя. За два месяца прогноз должен покрывать минимальную партию. Ранжирование учитывает ожидаемую месячную выручку и покрытие партии. `do_not_sell` выдаётся только после минимум двух активных месяцев и трёх месяцев без отгрузки. Выручка и вес рассчитаны по каталожной цене и весу SKU; фактическая маржа и продажи с полки в данных отсутствуют.
-
-## Запуск
-Из корня проекта: `python main.py`. Все CSV-результаты записываются в `submission/`; модель детерминирована и использует только стандартную библиотеку Python.
+## Validation and limitations
+The baseline benchmark is evaluated with outlet-grouped folds; DS-13 model metrics are reported separately. The target is distributor shipment volume, not retail sell-out. Inventory, stock-outs, promotions and actual margin are not available. Revenue estimates use catalogue price and should not be read as guaranteed profit.

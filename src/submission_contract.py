@@ -1,11 +1,23 @@
 """Pure validation helpers for the METRIX forecast submission."""
 from __future__ import annotations
 
+import hashlib
+from pathlib import Path
+
 import numpy as np
 import pandas as pd
 
 EXPECTED_COLUMNS = ["outlet_id", "sku_id", "units_per_month"]
 PAIR_COLUMNS = ["outlet_id", "sku_id"]
+
+
+def sha256_file(path: Path) -> str:
+    """Return the SHA-256 digest of a file without loading it all into memory."""
+    digest = hashlib.sha256()
+    with path.open("rb") as stream:
+        for chunk in iter(lambda: stream.read(1024 * 1024), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
 
 
 def validate_forecast(
@@ -110,10 +122,25 @@ def validate_diagnostics(
     if diagnostics.get("validation_target_used_in_features") is not False:
         raise ValueError("Diagnostics do not confirm target-leakage protection")
 
+    forecast_hash = diagnostics.get("forecast_sha256")
+    if (
+        not isinstance(forecast_hash, str)
+        or len(forecast_hash) != 64
+        or any(character not in "0123456789abcdef" for character in forecast_hash)
+    ):
+        raise ValueError("Forecast diagnostics must contain a valid lowercase SHA-256 digest")
+
     weights = diagnostics.get("final_weights", {})
     try:
-        total_weight = float(weights["ds12_base"]) + float(weights["hurdle"])
+        base_weight = float(weights["ds12_base"])
+        hurdle_weight = float(weights["hurdle"])
     except (KeyError, TypeError, ValueError) as exc:
         raise ValueError("Final blend weights are missing or non-numeric") from exc
-    if not np.isfinite(total_weight) or not np.isclose(total_weight, 1.0):
-        raise ValueError("Final blend weights must be finite and sum to 1.0")
+    weight_values = np.asarray([base_weight, hurdle_weight], dtype=float)
+    if (
+        not np.isfinite(weight_values).all()
+        or (weight_values < 0).any()
+        or (weight_values > 1).any()
+        or not np.isclose(weight_values.sum(), 1.0)
+    ):
+        raise ValueError("Final blend weights must be within [0, 1] and sum to 1.0")

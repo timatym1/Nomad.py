@@ -153,6 +153,13 @@ def build_features(data_dir: Path, variant: str = "raw"):
 
     val_matrix = make_matrix(val, True)
     test_matrix = make_matrix(test, False)
+    # The optimizer ranks the complete outlet × SKU universe, not only test_pairs.
+    # Build it from the same leakage-safe dimensions and historical aggregates.
+    all_pairs = pd.MultiIndex.from_product(
+        [outlets["outlet_id"].tolist(), skus["sku_id"].tolist()],
+        names=KEYS,
+    ).to_frame(index=False)
+    all_matrix = make_matrix(all_pairs, False)
 
     # QA checks and exports.
     feature_cols = [c for c in val_matrix.columns if c not in KEYS + ["pair_row_id", "units_per_month"]]
@@ -162,6 +169,7 @@ def build_features(data_dir: Path, variant: str = "raw"):
         "variant": variant,
         "validation_rows": int(len(val_matrix)),
         "test_rows": int(len(test_matrix)),
+        "all_rows": int(len(all_matrix)),
         "feature_count": int(len(feature_cols)),
         "numeric_feature_count": int(len(numeric_cols)),
         "categorical_feature_count": int(len(cat_cols)),
@@ -177,7 +185,7 @@ def build_features(data_dir: Path, variant: str = "raw"):
         "categorical_columns": cat_cols,
         "numeric_columns": numeric_cols,
     }
-    return val_matrix, test_matrix, qa
+    return val_matrix, test_matrix, all_matrix, qa
 
 
 def main():
@@ -187,14 +195,15 @@ def main():
     ap.add_argument("--variant", choices=["raw", "exact_dedup"], default="raw")
     args = ap.parse_args()
     out = Path(args.out); out.mkdir(parents=True, exist_ok=True)
-    val_x, test_x, qa = build_features(Path(args.data), args.variant)
+    val_x, test_x, all_x, qa = build_features(Path(args.data), args.variant)
     val_x.to_csv(out / "validation_features.csv", index=False)
     test_x.to_csv(out / "test_features.csv", index=False)
+    all_x.to_csv(out / "all_features.csv", index=False)
     (out / "feature_manifest.json").write_text(json.dumps(qa, ensure_ascii=False, indent=2), encoding="utf-8")
     md = [
         "# DS-04 — Feature engineering", "",
         f"- Источник истории: **{args.variant}**", f"- Validation rows: **{qa['validation_rows']:,}**",
-        f"- Test rows: **{qa['test_rows']:,}**", f"- Признаков: **{qa['feature_count']}** ({qa['numeric_feature_count']} числовых, {qa['categorical_feature_count']} категориальных)",
+        f"- Test rows: **{qa['test_rows']:,}**", f"- Full outlet × SKU rows: **{qa['all_rows']:,}**", f"- Признаков: **{qa['feature_count']}** ({qa['numeric_feature_count']} числовых, {qa['categorical_feature_count']} категориальных)",
         f"- Новых точек в test по opened_at за последние 90 дней: **{qa['new_outlets_test']}**", "",
         "## Состав признаков", "- Атрибуты торговой точки: формат, площадь, кассы, район, населённый пункт, KA, возраст и флаги пропусков.",
         "- История точки: общий объём, ширина ассортимента, активные месяцы, денежный объём и структура товарных групп.",

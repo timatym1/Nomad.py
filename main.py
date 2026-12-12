@@ -4,8 +4,17 @@ from __future__ import annotations
 import csv
 import math
 import statistics
+import sys
 from collections import defaultdict
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent / "src"))
+from business_contract import (  # noqa: E402
+    grouped_fold_indices,
+    load_business_scoring_forecast,
+    load_official_forecast,
+    validate_business_outputs,
+)
 
 DATA = Path("data")
 OUT = Path("submission")
@@ -50,6 +59,23 @@ def main():
     monthly = read_csv(DATA / "shipments_monthly.csv")
     val = read_csv(DATA / "val_pairs.csv")
     test = read_csv(DATA / "test_pairs.csv")
+    # DS-13 supplies both the official test forecast and a full-matrix scoring
+    # artifact; the official forecast must be an exact subset of that matrix.
+    diagnostics_path = OUT / "forecast_diagnostics_ds13.json"
+    official_forecast = load_official_forecast(
+        OUT / "forecast.csv", test, diagnostics_path
+    )
+    business_scoring = load_business_scoring_forecast(
+        OUT / "business_scoring_forecast.csv", outlets, skus, diagnostics_path
+    )
+    for pair, prediction in official_forecast.items():
+        full_prediction = business_scoring.get(pair)
+        if full_prediction is None or not math.isclose(
+            prediction, full_prediction, rel_tol=0, abs_tol=1e-8
+        ):
+            raise ValueError(
+                f"Official test forecast differs from full DS-13 scoring matrix for {pair}"
+            )
     outlet = {r["outlet_id"]: r for r in outlets}
     sku = {r["sku_id"]: r for r in skus}
     rep_info = {r["rep_id"]: r for r in reps}
@@ -69,7 +95,6 @@ def main():
 
     # Point-level category and group affinity features, based on positive net
     # monthly shipments. This adds product mix and outlet scale to segmentation.
-    group_units = defaultdict(float)
     outlet_group = defaultdict(lambda: defaultdict(float))
     point_total = defaultdict(float)
     for (oid, sid), month_rows in monthly_pair.items():
@@ -77,67 +102,13 @@ def main():
         grp = sku[sid]["group"]
         outlet_group[oid][grp] += total
         point_total[oid] += total
-        group_units[(sid, oid)] += total
-
-    group_names = sorted({s["group"] for s in skus})
-    point_features = {}
-    for o in outlets:
-        oid = o["outlet_id"]
-        shares = [outlet_group[oid][g] / max(point_total[oid], 1.0) for g in group_names]
-        point_features[oid] = (o.get("type", ""), o.get("locality", ""),
-                               int(o.get("is_key_account", "0") or 0),
-                               shares, math.log1p(point_total[oid]))
-
-    # Supervised, item-specific and explainable rate model. The SKU x type x
-    # locality medians use hidden-pair-shaped validation labels, shrink toward
-    # SKU/group medians when support is small, and adjust for outlet assortment.
-    val_values = defaultdict(list)
-    val_type = defaultdict(list)
-    val_type_locality = defaultdict(list)
-    val_group = defaultdict(list)
-    for r in val:
-        y = max(0.0, float(r["units_per_month"]))
-        oid, sid = r["outlet_id"], r["sku_id"]
-        o, s = outlet[oid], sku[sid]
-        val_values[sid].append(y)
-        val_type[(sid, o["type"])].append(y)
-        val_type_locality[(sid, o["type"], o["locality"])].append(y)
-        val_group[s["group"]].append(y)
-
-    sku_prior = {sid: median(vals, median(val_group[sku[sid]["group"]]))
-                 for sid, vals in val_values.items()}
-    for s in skus:
-        sku_prior.setdefault(s["sku_id"], median(val_group[s["group"]]))
-    type_prior = {}
-    type_loc_prior = {}
-    for sid in sku:
-        for typ in {o["type"] for o in outlets}:
-            vals = val_type.get((sid, typ), [])
-            type_prior[(sid, typ)] = (sum(vals) + 5 * sku_prior[sid]) / (len(vals) + 5)
-            for loc in {o["locality"] for o in outlets}:
-                vals2 = val_type_locality.get((sid, typ, loc), [])
-                type_loc_prior[(sid, typ, loc)] = (sum(vals2) + 4 * type_prior[(sid, typ)]) / (len(vals2) + 4)
-
-    # Demand adjustment from the outlet's observed affinity for the SKU's group.
-    group_median = {g: median(v, 1.0) for g, v in val_group.items()}
-    def predict(oid, sid):
-        o, s = outlet[oid], sku[sid]
-        pred = type_loc_prior.get((sid, o["type"], o["locality"]),
-                                  type_prior.get((sid, o["type"]), sku_prior[sid]))
-        overall = median(val_group[s["group"]], 1.0)
-        affinity = outlet_group[oid][s["group"]]
-        # Bounded factor: a useful profile signal without allowing sparse
-        # assortment history to dominate the validation-derived estimate.
-        factor = max(0.70, min(1.35, 0.85 + 0.15 * math.log1p(affinity) / math.log1p(max(overall, 1.0))))
-        if point_total[oid] <= 0:
-            factor = 1.0
-        return max(0.0, pred * factor)
-
-    # Five-fold validation: every reported score is out-of-fold, so its target
-    # never contributed to its own SKU/type/locality estimate.
+    # Grouped OOF baseline is retained only as a benchmark. All operational
+    # categories and placement decisions use the stronger DS-13 full-matrix scores.
+    # Five-fold grouped validation: no outlet appears in both train and
+    # validation partitions of a fold, preventing outlet-level leakage.
     val_pred = {}
-    for fold in range(5):
-        train_rows = [r for i, r in enumerate(val) if i % 5 != fold]
+    for train_indices, valid_indices in grouped_fold_indices(val, 5):
+        train_rows = [val[index] for index in train_indices]
         fold_sku, fold_type, fold_loc, fold_group = defaultdict(list), defaultdict(list), defaultdict(list), defaultdict(list)
         for r in train_rows:
             oid, sid = r["outlet_id"], r["sku_id"]
@@ -148,9 +119,8 @@ def main():
         fold_prior = {sid: median(vals, median(fold_group[sku[sid]["group"]])) for sid, vals in fold_sku.items()}
         for s in skus:
             fold_prior.setdefault(s["sku_id"], median(fold_group[s["group"]]))
-        for i, r in enumerate(val):
-            if i % 5 != fold:
-                continue
+        for i in valid_indices:
+            r = val[i]
             oid, sid = r["outlet_id"], r["sku_id"]
             o, s = outlet[oid], sku[sid]
             prior = fold_prior[sid]
@@ -164,16 +134,13 @@ def main():
             if point_total[oid] <= 0:
                 factor = 1.0
             val_pred[(oid, sid)] = max(0.0, rate * factor)
-    test_pred = {(r["outlet_id"], r["sku_id"]): predict(r["outlet_id"], r["sku_id"]) for r in test}
-    predictions = dict(test_pred)
-
     # SKU-specific potential bands; KA is a separate label as requested.
     all_outlet_ids = [o["outlet_id"] for o in outlets]
     categories = []
     category_for = {}
     for s in skus:
         sid = s["sku_id"]
-        scores = [(oid, predict(oid, sid)) for oid in all_outlet_ids
+        scores = [(oid, business_scoring[(oid, sid)]) for oid in all_outlet_ids
                   if not int(outlet[oid].get("is_key_account", "0") or 0)]
         scores.sort(key=lambda x: (x[1], x[0]))
         n = len(scores)
@@ -190,9 +157,8 @@ def main():
                 categories.append({"outlet_id": oid, "sku_id": sid, "category": f"{sid}_KA"})
     write_csv(OUT / "categories.csv", ["outlet_id", "sku_id", "category"], categories)
 
-    forecast_rows = [{"outlet_id": r["outlet_id"], "sku_id": r["sku_id"],
-                      "units_per_month": f"{test_pred[(r['outlet_id'], r['sku_id'])]:.2f}"} for r in test]
-    write_csv(OUT / "forecast.csv", ["outlet_id", "sku_id", "units_per_month"], forecast_rows)
+    # forecast.csv is deliberately not rewritten here: it is the checksum-
+    # verified DS-13 artifact loaded above and remains the official submission.
 
     # Current and stale pairs based on ordering cadence, not a single quiet month.
     held = {}
@@ -210,7 +176,6 @@ def main():
         q = sum(vals) / 12.0
         last_num = month_num(months[-1])
         gap = month_num(HIST_END) - last_num
-        sku_meta = sku[sid]
         if len(months) >= 2 and gap < 3:
             current_rows.append((oid, sid, q, "current", "Повторные положительные отгрузки за период истории"))
         if len(months) >= 2 and gap >= 3:
@@ -225,32 +190,34 @@ def main():
             sid = s["sku_id"]
             if (oid, sid) in have or (oid, sid) in val_set:
                 continue
-            units = predict(oid, sid)
+            # Apply the plan's two-decimal precision before feasibility checks
+            # so the exported quantity cannot slip below min_pack after rounding.
+            units = float(f"{business_scoring[(oid, sid)]:.2f}")
             if 2 * units < float(s["min_pack"]):
                 continue
             revenue = units * float(s["price_kzt"])
-            # Opportunity score penalizes a weak min-pack coverage while still
-            # reflecting expected monthly value for the representative.
+            # min_pack is a hard feasibility gate above; rank eligible pairs
+            # by expected monthly catalogue revenue.
             coverage = min(1.0, 2 * units / max(float(s["min_pack"]), 1.0))
-            candidates.append((revenue * coverage, revenue, rid, oid, sid, units, coverage))
-    candidates.sort(key=lambda x: (-x[0], -x[1], x[3], x[4]))
+            candidates.append((revenue, rid, oid, sid, units, coverage))
+    candidates.sort(key=lambda x: (-x[0], x[2], x[3]))
     selected, rep_counts = [], defaultdict(int)
-    for row in candidates:
-        score, revenue, rid, oid, sid, units, coverage = row
+    for revenue, rid, oid, sid, units, coverage in candidates:
         if rep_counts[rid] >= MAX_NEW_PER_REP:
             continue
         rep_counts[rid] += 1
         selected.append((oid, sid, units, "new",
-                         f"Потенциал по категории {category_for[(oid, sid)]}; прогноз {units:.1f} шт/мес; покрытие min_pack за 2 мес {coverage:.0%}"))
+                         f"DS-13 прогноз {category_for[(oid, sid)]}: {units:.1f} шт/мес; min_pack за 2 мес {coverage:.0%}"))
 
     actions = current_rows + selected + stale_rows
     plan = []
     for oid, sid, units, action, reason in actions:
         s = sku[sid]
+        reported_units = float(f"{units:.2f}")
         plan.append({"rep_id": outlet[oid]["rep_id"], "outlet_id": oid, "sku_id": sid,
-                     "action": action, "units": f"{units:.2f}",
-                     "amount_kzt": f"{units * float(s['price_kzt']):.0f}",
-                     "kg": f"{units * float(s['weight_kg']):.3f}", "reason": reason})
+                     "action": action, "units": f"{reported_units:.2f}",
+                     "amount_kzt": f"{reported_units * float(s['price_kzt']):.0f}",
+                     "kg": f"{reported_units * float(s['weight_kg']):.3f}", "reason": reason})
     write_csv(OUT / "plan.csv", ["rep_id", "outlet_id", "sku_id", "action", "units", "amount_kzt", "kg", "reason"], plan)
 
     # Business reports for the team and supervisors.
@@ -293,10 +260,42 @@ def main():
     fact = sum(float(r["units_per_month"]) for r in val)
     pred_sum = sum(val_pred.values())
     wape = sum(abs(val_pred[(r["outlet_id"], r["sku_id"])] - float(r["units_per_month"])) for r in val) / max(fact, 1.0)
-    new_plan = [r for r in plan if r["action"] == "new"]
-    method = f'''# Метод решения metrix\n\n## Решение\nПрогноз строится по проверочным парам, устроенным как будущие новые постановки. Для каждого SKU используется медианный спрос в разрезе типа и местности точки, сглаженный к SKU-уровню; профиль точки по долям групп корректирует прогноз в ограниченном диапазоне. Модель прозрачна и воспроизводима; она не предполагает, что похожесть одинаково работает для всех товаров.\n\n## Данные и очистка\nИспользованы `outlets.csv`, `skus.csv`, `reps.csv`, `shipments_monthly.csv`, `val_pairs.csv`, `test_pairs.csv`. Отрицательные месячные нетто-отгрузки трактуются как возвраты и обрезаются на нуле при расчёте профиля. `current` требует повторной активности; один тихий месяц не считается отсутствием спроса.\n\n## Категории\nДля каждого SKU обычные точки делятся на 4 равные по числу магазинов ранговые группы прогнозного потенциала: P1 (самый низкий) — P4 (самый высокий); ключевые клиенты получают KA. Категории меняются от SKU к SKU и имеют прямую деловую интерпретацию.\n\n## Проверка\nНа `val_pairs`: средняя абсолютная ошибка по log1p = {le:.4f}; WAPE = {wape:.3f}; прогноз/факт = {pred_sum/max(fact,1):.3f}. Это оценка для выбранного простого метода; сравнение с базовым ноутбуком следует проводить на тех же парах при защите.\n\n## Рекомендации и риски\nНовые постановки не включают пары из истории или `val_pairs`, относятся к своему ТП и ограничены 15 на представителя. За два месяца прогноз должен покрывать минимальную партию. Ранжирование учитывает ожидаемую месячную выручку и покрытие партии. `do_not_sell` выдаётся только после минимум двух активных месяцев и трёх месяцев без отгрузки. Выручка и вес рассчитаны по каталожной цене и весу SKU; фактическая маржа и продажи с полки в данных отсутствуют.\n\n## Запуск\nИз корня проекта: `python main.py`. Все CSV-результаты записываются в `submission/`; модель детерминирована и использует только стандартную библиотеку Python.\n'''
+    method = f'''# Метод решения metrix — DS-13 + Business
+
+## 1. Официальный прогноз и полный scoring
+submission/forecast.csv содержит DS-13 прогноз для 4 000 test-пар. Тот же DS-13 blend формирует submission/business_scoring_forecast.csv для полной матрицы 120 000 «точка × SKU». Оптимизатор использует full-matrix DS-13 оценки для категорий и новых размещений; официальный forecast проверяется как точный subset scoring-файла. Модель: 75% DS-12 ensemble (60% CatBoost log-RMSE + 40% CatBoost log-MAE) и 25% hurdle-компонент. Обучение — на 2 000 validation-парах; validation target не используется в feature engineering.
+
+## 2. Бизнес-оптимизатор
+Категории P1–P4 и KA, а также ranking новых размещений рассчитываются по DS-13 full-matrix прогнозам. Новые пары исключают историю отгрузок и validation pairs; проверяются min_pack, закреплённый ТП и лимит 15 новых размещений на ТП. Это связывает модельный прогноз и фактические бизнес-решения одним источником оценок.
+
+## 3. Контрольный baseline и валидация
+Интерпретируемый shrinkage baseline оставлен только для сравнения и оценивается пятью deterministic folds, сгруппированными по outlet_id. Log-MAE = {le:.4f}; WAPE = {wape:.3f}; сумма прогнозов / факт = {pred_sum/max(fact,1):.3f}. Это OOF baseline-оценка, не DS-13 метрика и не hidden-test score. DS-13 метрики приведены в forecast_method.md.
+
+## 4. Категории и бизнес-правила
+Для каждого SKU обычные точки ранжируются в четыре группы потенциала P1–P4; key accounts получают отдельную категорию KA. Current требует повторных положительных месяцев; do_not_sell — минимум два активных месяца и gap не менее трёх месяцев. Новое размещение должно покрывать min_pack за два месяца.
+
+## 5. Ограничения
+Цель — прогноз отгрузок дистрибьютора в точку, не sell-out. В данных нет остатков, out-of-stock, промо и фактической маржи. Выручка — оценка по каталожной цене, не гарантированная прибыль.
+
+## 6. Запуск
+Полный порядок запуска описан в README. main.py проверяет SHA-256 обоих DS-13 артефактов, сверяет test forecast с full-matrix subset, формирует бизнес-файлы и не перезаписывает прогнозы.
+'''
     (OUT / "method.md").write_text(method, encoding="utf-8")
-    print(f"Готово: {len(test)} прогнозов; {len(categories)} категорий; {len(new_plan)} новых постановок; validation log-error={le:.4f}, WAPE={wape:.3f}")
+    contract = validate_business_outputs(
+        read_csv(OUT / "plan.csv"),
+        read_csv(OUT / "categories.csv"),
+        outlets,
+        skus,
+        monthly,
+        val,
+        max_new_per_rep=MAX_NEW_PER_REP,
+    )
+    print(
+        f"Готово: {len(official_forecast)} DS-13 прогнозов; "
+        f"{contract['category_rows']} категорий; "
+        f"{contract['new_placements']} новых постановок; "
+        f"validation log-error={le:.4f}, WAPE={wape:.3f}"
+    )
 
 
 if __name__ == "__main__":

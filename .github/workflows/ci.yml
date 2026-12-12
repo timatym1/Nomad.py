@@ -2,9 +2,9 @@ name: CI
 
 on:
   push:
-    branches: [main]
+    branches: [main, business, "integration/**"]
   pull_request:
-    branches: [main]
+    branches: [main, business]
   schedule:
     - cron: "17 8 * * 1"
   workflow_dispatch:
@@ -20,7 +20,7 @@ jobs:
   quality-and-integrity:
     name: Quality, tests and forecast integrity
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 45
     steps:
       - name: Check out repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -44,9 +44,9 @@ jobs:
       - name: Verify dependency consistency
         run: python -m pip check
 
-      - name: Lint changed validation modules and tests
+      - name: Lint forecast, business and test modules
         run: |
-          ruff check --select E4,E7,E9,F src/submission_contract.py src/21_validate_submission.py tests
+          ruff check --select E4,E7,E9,F src/business_contract.py src/submission_contract.py src/21_validate_submission.py src/22_validate_business_outputs.py tests
 
       - name: Compile all Python sources
         run: python -m compileall -q src tests
@@ -54,12 +54,50 @@ jobs:
       - name: Run unit tests
         run: pytest -q
 
-      - name: Validate DS-13 forecast and rollback artifacts
-        run: python src/16_validate_ds13.py
+      - name: Regenerate base features for validation, test and full universe
+        run: python src/04_feature_engineering.py --data data --out reports/features
+
+      - name: Regenerate temporal features and grouped validation artifacts
+        run: python src/11_model_improvement.py --root .
+
+      - name: Regenerate DS-13 official forecast and full-matrix scoring
+        run: python src/15_ds13_final_forecast.py
 
       - name: Validate submission, manifest and CatBoost models
         run: python src/21_validate_submission.py
 
+      - name: Run business optimizer and prove DS-13 forecast is unchanged
+        shell: bash
+        run: |
+          before="$(sha256sum submission/forecast.csv | cut -d ' ' -f1)"
+          python main.py
+          after="$(sha256sum submission/forecast.csv | cut -d ' ' -f1)"
+          test "$before" = "$after"
+
+      - name: Validate business rules and full output contract
+        run: python src/22_validate_business_outputs.py
+
       - name: Audit installed dependencies for known vulnerabilities
         run: pip-audit
+
+      - name: Upload validated METRIX submission artifacts
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: metrix-submission-${{ github.sha }}
+          path: |
+            submission/forecast.csv
+            submission/business_scoring_forecast.csv
+            submission/categories.csv
+            submission/plan.csv
+            submission/business_report.csv
+            submission/rep_report.csv
+            submission/supervisor_report.csv
+            submission/forecast_diagnostics_ds13.json
+            submission/catboost_*_final.cbm
+            submission/forecast_method.md
+            submission/forecast_report.md
+            submission/method.md
+            submission/FORECAST_HANDOFF.md
+          if-no-files-found: error
+          retention-days: 14
 
