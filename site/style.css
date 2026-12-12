@@ -322,3 +322,29 @@ footer { border-top-color: rgba(151,177,197,.11); padding-bottom: 34px; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { scroll-behavior: auto !important; animation-duration: .01ms !important; transition-duration: .01ms !important; }
 }
+
+
+/* Team / contributor presentation */
+.team-heading { margin-top: 54px; }
+.team-heading .eyebrow { margin-bottom: 8px; }
+.team-heading h3 { font-size: clamp(23px, 3vw, 30px); }
+.team-note { color: var(--muted); font-size: 14px; margin-top: 8px; }
+.contributors {
+  display: grid; grid-template-columns: repeat(3, minmax(0,1fr));
+  gap: 14px; max-width: 900px; margin: 24px auto 0;
+}
+.contributor {
+  display: flex; align-items: center; gap: 13px; min-width: 0;
+  padding: 15px; text-align: left; text-decoration: none;
+  border: 1px solid var(--line); border-radius: 14px;
+  background: linear-gradient(145deg, rgba(19,33,43,.96), rgba(10,18,26,.96));
+  transition: transform .22s ease, border-color .22s ease, background .22s ease;
+}
+.contributor:hover { transform: translateY(-3px); border-color: rgba(139,240,197,.45); }
+.contributor img { width: 46px; height: 46px; flex: 0 0 46px; border-radius: 50%; border: 1px solid rgba(139,240,197,.28); background: var(--raised); }
+.contributor span:nth-child(2) { display: grid; min-width: 0; gap: 3px; }
+.contributor b { overflow: hidden; text-overflow: ellipsis; font-size: 13px; }
+.contributor small { color: var(--muted); font-size: 11px; }
+.contributor-arrow { margin-left: auto; color: var(--brand); font-size: 17px; }
+.team { margin-top: 22px; }
+@media (max-width: 700px) { .contributors { grid-template-columns: 1fr; max-width: 440px; } }
