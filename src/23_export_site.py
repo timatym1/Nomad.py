@@ -5,6 +5,8 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
+from forecast_metrics import within_30pct_rate
+
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / "site" / "data"
 HIST_END = pd.Timestamp("2026-11-29")
@@ -24,12 +26,12 @@ def quality(actual, pred):
     """Метрики кейса: ошибка в разах по ln(1+x), WAPE, доля в пределах ±30%."""
     actual, pred = np.asarray(actual, float), np.clip(np.asarray(pred, float), 0, None)
     log_mae = float(np.mean(np.abs(np.log1p(pred) - np.log1p(actual))))
-    within = np.abs(pred - actual) <= 0.3 * actual
+    within = within_30pct_rate(actual, pred) * 100
     return {
         "times": round(float(np.exp(log_mae)), 2),
         "logMae": round(log_mae, 4),
         "wape": round(float(np.abs(pred - actual).sum() / actual.sum()) * 100, 1),
-        "within30": round(float(within.mean()) * 100, 1),
+        "within30": round(float(within), 1),
     }
 
 
