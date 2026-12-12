@@ -144,16 +144,17 @@ def test_diagnostics_rejects_row_mismatch(diagnostics):
         validate_diagnostics(diagnostics, 3, 2, 1)
 
 
-def test_diagnostics_rejects_missing_or_malformed_forecast_hash(diagnostics):
-    for bad_hash in (None, "abc", "A" * 64, "g" * 64):
-        invalid = {**diagnostics, "forecast_sha256": bad_hash}
-        with pytest.raises(ValueError, match="SHA-256"):
-            validate_diagnostics(invalid, 2, 2, 1)
+
+@pytest.mark.parametrize("bad_hash", [None, "abc", "A" * 64, "g" * 64])
+def test_diagnostics_rejects_missing_or_malformed_forecast_hash(diagnostics, bad_hash):
+    invalid = {**diagnostics, "forecast_sha256": bad_hash}
+    with pytest.raises(ValueError, match="SHA-256"):
+        validate_diagnostics(invalid, 2, 2, 1)
 
 
-def test_sha256_file_reads_content_in_chunks(tmp_path):
-    artifact = tmp_path / "forecast.csv"
-    artifact.write_bytes(b"metrix-forecast")
+def test_sha256_file_matches_standard_digest(tmp_path):
     import hashlib
 
+    artifact = tmp_path / "forecast.csv"
+    artifact.write_bytes(b"metrix-forecast")
     assert sha256_file(artifact) == hashlib.sha256(b"metrix-forecast").hexdigest()
