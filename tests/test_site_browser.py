@@ -106,3 +106,18 @@ def test_site_shows_readable_error_when_summary_json_is_unavailable(site_url):
         )
         assert "summary.json" in page.locator("#verdict").inner_text()
         browser.close()
+
+
+
+def test_invalid_url_fragment_does_not_break_site_startup(site_url):
+    with sync_playwright() as playwright:
+        browser = playwright.chromium.launch()
+        page = browser.new_page()
+        page_errors = []
+        page.on("pageerror", lambda error: page_errors.append(str(error)))
+        response = page.goto(f"{site_url}/#1", wait_until="networkidle")
+        assert response is not None and response.status == 200
+        page.wait_for_selector("#verdict .big")
+        assert "Не удалось загрузить данные" not in page.locator("#verdict").inner_text()
+        assert not page_errors
+        browser.close()
