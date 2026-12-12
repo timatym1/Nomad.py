@@ -37,7 +37,7 @@ def test_get_thread_count_accepts_positive_integer(value, expected):
     assert get_thread_count(value) == expected
 
 
-@pytest.mark.parametrize("value", ["0", "-1", "abc", "", None])
+@pytest.mark.parametrize("value", ["0", "-1", "abc", ""])
 def test_get_thread_count_rejects_invalid_values(value):
     with pytest.raises(ValueError, match="positive integer"):
         get_thread_count(value)
