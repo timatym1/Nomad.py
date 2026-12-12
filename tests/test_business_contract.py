@@ -329,10 +329,10 @@ def test_site_export_validator_requires_every_outlet_sku_forecast(tmp_path):
     rep_dir.mkdir()
 
     (rep_dir / "R1.json").write_text(json.dumps([
-        {"id": "O1", "pairs": [["P1", 0, 0, 1.0, [], None], ["P2", 0, 0, 2.0, [], None]}
+        {"id": "O1", "pairs": [["P1", 0, 0, 1.0, [], None], ["P2", 0, 0, 2.0, [], None]]}
     ]), encoding="utf-8")
     (rep_dir / "R2.json").write_text(json.dumps([
-        {"id": "O2", "pairs": [["P1", 0, 0, 3.0, [], None], ["P2", 0, 0, 4.0, [], None]}
+        {"id": "O2", "pairs": [["P1", 0, 0, 3.0, [], None], ["P2", 0, 0, 4.0, [], None]]}
     ]), encoding="utf-8")
 
     assert module.validate_exported_site_data(tmp_path, outlets, skus, reps) == {
