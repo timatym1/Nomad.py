@@ -200,7 +200,6 @@ GitHub Actions checks pull requests into `main` and pushes to `main`:
 Additional repository automation:
 
 - **CodeQL** performs Python static security analysis on PRs and the default branch, with a weekly scheduled scan.
-- **Dependency Review** checks dependency changes on pull requests.
 - **Dependabot** proposes weekly Python dependency and GitHub Actions updates.
 - **DS forecast integrity** remains available for the legacy `data-science` branch and manual runs.
 
@@ -215,3 +214,6 @@ pip-audit
 ```
 
 A green workflow means the committed artifacts pass the automated checks; it does not prove hidden-test accuracy or guarantee a competition result. Merge only after reviewing the PR diff and all required checks. The `main` ruleset requires a pull request and one approval; repository administrators may have a bypass capability, so use the review process deliberately.
+
+
+**Optional GitHub Dependency Review:** GitHub reported that the dependency graph is not enabled for this repository, so the Dependency Review action cannot run yet. Enable it under **Settings → Security → Code security and analysis → Dependency graph**, then add the official Dependency Review workflow if desired. The CI pipeline already runs `pip-audit` against the installed Python environment.
