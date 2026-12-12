@@ -70,6 +70,24 @@ def test_site_loads_data_and_primary_demo_controls_work(site_url):
             return {width, emptyChildren: target.children.length};
         }""")
         assert zero_chart == {"width": "0%", "emptyChildren": 0}
+        scatter_edge_cases = page.evaluate("""() => {
+            const original = data.scatter;
+            const inspect = () => {
+                scatter();
+                const svg = document.querySelector('#scatter svg');
+                return svg ? [...svg.querySelectorAll('*')].every((node) =>
+                    [...node.attributes].every((attr) => !attr.value.includes('NaN') && !attr.value.includes('Infinity'))
+                ) : false;
+            };
+            data.scatter = [[0, 0]];
+            const allZero = inspect();
+            data.scatter = [];
+            const empty = inspect();
+            data.scatter = original;
+            scatter();
+            return {allZero, empty};
+        }""")
+        assert scatter_edge_cases == {"allZero": True, "empty": True}
         assert not page_errors, f"Browser runtime errors: {page_errors}"
         browser.close()
 
