@@ -11,6 +11,7 @@ sys.path.insert(0, str(ROOT / "src"))
 
 from business_contract import (  # noqa: E402
     grouped_fold_indices,
+    is_key_account_flag,
     load_business_scoring_forecast,
     load_official_forecast,
     validate_business_outputs,
@@ -347,3 +348,28 @@ def test_site_export_validator_requires_every_outlet_sku_forecast(tmp_path):
     with pytest.raises(ValueError, match="Нет корректного прогноза"):
         module.validate_exported_site_data(tmp_path, outlets, skus, reps, full_scoring)
 
+
+
+
+@pytest.mark.parametrize(
+    ("value", "expected"),
+    [
+        (0, False),
+        (1, True),
+        ("0", False),
+        ("1", True),
+        ("1.0", True),
+        ("true", True),
+        ("TRUE", True),
+        ("false", False),
+        (None, False),
+        ("", False),
+    ],
+)
+def test_is_key_account_parser_accepts_shared_values(value, expected):
+    assert is_key_account_flag(value) is expected
+
+
+def test_is_key_account_parser_rejects_unknown_values():
+    with pytest.raises(ValueError, match="Invalid is_key_account"):
+        is_key_account_flag("maybe")
