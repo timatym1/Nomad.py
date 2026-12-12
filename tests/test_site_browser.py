@@ -1,0 +1,76 @@
+from __future__ import annotations
+
+import threading
+from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from functools import partial
+
+import pytest
+from playwright.sync_api import sync_playwright
+
+ROOT = Path(__file__).resolve().parents[1]
+SITE = ROOT / "site"
+
+
+@pytest.fixture
+def site_url():
+    handler = partial(SimpleHTTPRequestHandler, directory=str(SITE))
+    server = ThreadingHTTPServer(("127.0.0.1", 0), handler)
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    try:
+        yield f"http://127.0.0.1:{server.server_port}"
+    finally:
+        server.shutdown()
+        thread.join(timeout=5)
+        server.server_close()
+
+
+def test_site_loads_data_and_primary_demo_controls_work(site_url):
+    with sync_playwright() as playwright:
+        browser = playwright.chromium.launch()
+        page = browser.new_page()
+        page_errors = []
+        page.on("pageerror", lambda error: page_errors.append(str(error)))
+
+        response = page.goto(site_url, wait_until="networkidle")
+        assert response is not None and response.status == 200
+        page.wait_for_function(
+            "() => document.querySelectorAll('#d-rep option').length >= 2"
+        )
+        page.wait_for_function(
+            "() => document.querySelectorAll('#d-outlet option').length >= 1"
+        )
+        assert page.locator("#facts").inner_text().strip()
+        assert page.locator("#verdict").inner_text().strip()
+
+        reps = page.locator("#d-rep option").evaluate_all(
+            "(options) => options.map((option) => option.value)"
+        )
+        assert len(reps) >= 2
+        page.locator("#d-rep").select_option(reps[1])
+        page.wait_for_function(
+            "() => document.querySelector('#d-outlet').options.length >= 1"
+        )
+        if page.locator("#d-outlet option").count() > 1:
+            page.locator("#d-outlet").select_option(index=1)
+        if page.locator("#d-sku option").count() > 1:
+            page.locator("#d-sku").select_option(index=1)
+        assert not page_errors, f"Browser runtime errors: {page_errors}"
+        browser.close()
+
+
+def test_site_shows_readable_error_when_summary_json_is_unavailable(site_url):
+    with sync_playwright() as playwright:
+        browser = playwright.chromium.launch()
+        page = browser.new_page()
+        page.route(
+            "**/data/summary.json",
+            lambda route: route.fulfill(status=503, body="temporarily unavailable"),
+        )
+        page.goto(site_url, wait_until="domcontentloaded")
+        page.wait_for_function(
+            "() => document.querySelector('#verdict').textContent.includes('Не удалось загрузить данные')"
+        )
+        assert "summary.json" in page.locator("#verdict").inner_text()
+        browser.close()
