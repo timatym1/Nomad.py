@@ -1,11 +1,23 @@
 """Pure validation helpers for the METRIX forecast submission."""
 from __future__ import annotations
 
+import hashlib
+from pathlib import Path
+
 import numpy as np
 import pandas as pd
 
 EXPECTED_COLUMNS = ["outlet_id", "sku_id", "units_per_month"]
 PAIR_COLUMNS = ["outlet_id", "sku_id"]
+
+
+def sha256_file(path: Path) -> str:
+    """Return the SHA-256 digest of a file without loading it all into memory."""
+    digest = hashlib.sha256()
+    with path.open("rb") as stream:
+        for chunk in iter(lambda: stream.read(1024 * 1024), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
 
 
 def validate_forecast(
@@ -109,6 +121,14 @@ def validate_diagnostics(
         raise ValueError("Diagnostics do not confirm source test-pair order")
     if diagnostics.get("validation_target_used_in_features") is not False:
         raise ValueError("Diagnostics do not confirm target-leakage protection")
+
+    forecast_hash = diagnostics.get("forecast_sha256")
+    if (
+        not isinstance(forecast_hash, str)
+        or len(forecast_hash) != 64
+        or any(character not in "0123456789abcdef" for character in forecast_hash)
+    ):
+        raise ValueError("Forecast diagnostics must contain a valid lowercase SHA-256 digest")
 
     weights = diagnostics.get("final_weights", {})
     try:
