@@ -308,3 +308,40 @@ def test_site_export_requires_complete_full_scoring_matrix(tmp_path):
     valid.to_csv(path, index=False)
     with pytest.raises(ValueError, match="NaN"):
         load_full_scoring(path, outlets, skus)
+
+
+def test_site_export_validator_requires_every_outlet_sku_forecast(tmp_path):
+    import importlib.util
+    import pandas as pd
+
+    spec = importlib.util.spec_from_file_location(
+        "metrix_site_export", ROOT / "src" / "23_export_site.py"
+    )
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+
+    outlets = pd.DataFrame({
+        "outlet_id": ["O1", "O2"],
+    })
+    skus = pd.DataFrame({"sku_id": ["S1", "S2"]})
+    reps = pd.DataFrame({"rep_id": ["R1", "R2"]})
+    rep_dir = tmp_path / "rep"
+    rep_dir.mkdir()
+
+    (rep_dir / "R1.json").write_text(json.dumps([
+        {"id": "O1", "pairs": [["P1", 0, 0, 1.0, [], None], ["P2", 0, 0, 2.0, [], None]}
+    ]), encoding="utf-8")
+    (rep_dir / "R2.json").write_text(json.dumps([
+        {"id": "O2", "pairs": [["P1", 0, 0, 3.0, [], None], ["P2", 0, 0, 4.0, [], None]}
+    ]), encoding="utf-8")
+
+    assert module.validate_exported_site_data(tmp_path, outlets, skus, reps) == {
+        "outlets": 2, "pairs": 4, "coverage_pct": 100.0
+    }
+
+    invalid = json.loads((rep_dir / "R2.json").read_text(encoding="utf-8"))
+    invalid[0]["pairs"][1][3] = None
+    (rep_dir / "R2.json").write_text(json.dumps(invalid), encoding="utf-8")
+    with pytest.raises(ValueError, match="Нет корректного прогноза"):
+        module.validate_exported_site_data(tmp_path, outlets, skus, reps)
+
