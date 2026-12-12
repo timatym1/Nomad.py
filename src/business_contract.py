@@ -174,6 +174,16 @@ def load_business_scoring_forecast(
     return values
 
 
+def is_key_account_flag(value: object) -> bool:
+    """Parse the shared key-account flag contract used by optimizer and validators."""
+    normalized = str(value if value is not None else "").strip().casefold()
+    if normalized in {"1", "1.0", "true", "yes"}:
+        return True
+    if normalized in {"0", "0.0", "false", "no", ""}:
+        return False
+    raise ValueError(f"Invalid is_key_account value: {value!r}")
+
+
 def grouped_fold_indices(
     rows: Sequence[Mapping[str, object]], n_splits: int = 5
 ) -> list[tuple[list[int], list[int]]]:
@@ -331,8 +341,8 @@ def validate_business_outputs(
         outlet_id, sku_id = _key(row)
         outlet = outlet_by_id[outlet_id]
         category = str(row.get("category", ""))
-        is_key_account = str(outlet.get("is_key_account", "0")).strip() in {"1", "1.0", "true", "True"}
-        if is_key_account:
+        key_account = is_key_account_flag(outlet.get("is_key_account", "0"))
+        if key_account:
             expected_category = f"{sku_id}_KA"
             if category != expected_category:
                 raise ValueError(f"Key-account category mismatch for pair {(outlet_id, sku_id)}")
