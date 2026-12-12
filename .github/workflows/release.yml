@@ -6,49 +6,90 @@ on:
       - "v*"
 
 permissions:
-  contents: write
+  contents: read
+
+concurrency:
+  group: forecast-release-${{ github.ref }}
+  cancel-in-progress: false
 
 jobs:
   validate-and-publish:
-    name: Validate and publish forecast artifacts
+    name: Rebuild, validate and publish forecast artifacts
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 45
+    permissions:
+      contents: write
     steps:
-      - name: Check out tagged commit
+      - name: Check out tagged commit and history
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          fetch-depth: 0
           persist-credentials: false
+
+      - name: Verify release commit is part of main
+        env:
+          RELEASE_SHA: ${{ github.sha }}
+        run: |
+          git fetch origin main --no-tags --depth=1
+          git merge-base --is-ancestor "$RELEASE_SHA" FETCH_HEAD
 
       - name: Set up Python
         uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.11"
           cache: pip
+          cache-dependency-path: |
+            requirements.txt
+            requirements-dev.txt
 
-      - name: Install runtime dependencies
+      - name: Install project and test dependencies
         run: |
           python -m pip install --upgrade pip
-          python -m pip install -r requirements.txt
+          python -m pip install -r requirements.txt -r requirements-dev.txt
 
-      - name: Validate DS-13 rollback artifacts
-        run: python src/16_validate_ds13.py
+      - name: Verify dependencies and tests
+        run: |
+          python -m pip check
+          pytest -q
 
-      - name: Validate final forecast and model artifacts
+      - name: Regenerate base and temporal features
+        run: |
+          python src/04_feature_engineering.py --data data --out reports/features
+          python src/11_model_improvement.py --root .
+
+      - name: Rebuild official DS-13 and complete scoring matrix
+        run: python src/15_ds13_final_forecast.py
+
+      - name: Validate DS-13 forecast, scoring matrix and models
         run: python src/21_validate_submission.py
 
-      - name: Publish validated release
+      - name: Rebuild and validate business recommendations
+        run: |
+          python main.py
+          python src/22_validate_business_outputs.py
+
+      - name: Publish reproducible and validated artifacts
         env:
           GH_TOKEN: ${{ github.token }}
           TAG_NAME: ${{ github.ref_name }}
         run: |
           gh release create "$TAG_NAME" \
             submission/forecast.csv \
+            submission/business_scoring_forecast.csv \
             submission/forecast_diagnostics_ds13.json \
+            submission/plan.csv \
+            submission/categories.csv \
+            submission/business_report.csv \
+            submission/rep_report.csv \
+            submission/supervisor_report.csv \
             submission/forecast_method.md \
+            submission/forecast_report.md \
+            submission/method.md \
             submission/FORECAST_HANDOFF.md \
             submission/catboost_rmse_final.cbm \
             submission/catboost_mae_final.cbm \
             submission/catboost_hurdle_classifier_final.cbm \
             submission/catboost_positive_demand_final.cbm \
+            --verify-tag \
             --title "METRIX forecast $TAG_NAME" \
             --generate-notes
