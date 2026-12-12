@@ -1,0 +1,29 @@
+{
+  "stage": "DS-13 final cross-fitted DS12+hurdle blend",
+  "base_model": "60% CatBoost log-RMSE + 40% CatBoost log-MAE",
+  "hurdle_model": "P(target>0) * positive-only CatBoost log-RMSE",
+  "final_weights": {
+    "ds12_base": 0.75,
+    "hurdle": 0.25
+  },
+  "hurdle_classifier_iterations": 180,
+  "positive_regressor_iterations": 240,
+  "training_rows": 2000,
+  "positive_training_rows": 1946,
+  "zero_training_rows": 54,
+  "test_rows": 4000,
+  "feature_count": 99,
+  "categorical_features": 6,
+  "prediction_summary": {
+    "min": 0.53037494,
+    "median": 6.20842634,
+    "mean": 8.203667709469999,
+    "p95": 21.646505796499998,
+    "max": 106.64011149
+  },
+  "test_order_matches_source": true,
+  "validation_target_used_in_features": false,
+  "rollback_file": "forecast_ds12_backup.csv",
+  "forecast_sha256": "dba204ebbcd129d75ae0341c95ce02c5fb5fcd33cb0a12bc6a494bd85a786335",
+  "final_research_decision": "retain_ds13_after_full_candidate_comparison"
+}

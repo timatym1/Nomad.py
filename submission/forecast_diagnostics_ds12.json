@@ -1,0 +1,32 @@
+{
+  "stage": "DS-12 final cross-fitted blend",
+  "models": [
+    {
+      "name": "rmse",
+      "iterations": 240,
+      "loss": "RMSE"
+    },
+    {
+      "name": "mae",
+      "iterations": 245,
+      "loss": "MAE"
+    }
+  ],
+  "blend_weights": {
+    "rmse": 0.6,
+    "mae": 0.4
+  },
+  "training_rows": 2000,
+  "test_rows": 4000,
+  "feature_count": 99,
+  "categorical_features": 6,
+  "prediction_summary": {
+    "min": 0.655798,
+    "median": 6.288898339999999,
+    "mean": 8.3273304344875,
+    "p95": 21.79128435049999,
+    "max": 98.69902892
+  },
+  "test_order_matches_source": true,
+  "validation_target_used_in_features": false
+}

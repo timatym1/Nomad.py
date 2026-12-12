@@ -1,0 +1,2 @@
+candidate,weights,log_mae,wape,within_30pct,prediction_mean
+raw_rmse,"0.0,0.0,0.0,0.0,0.0",0.5620019504788751,0.6095242707030408,0.311,8.856073192488347
