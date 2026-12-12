@@ -85,6 +85,7 @@ def test_forecast_rejects_pair_order_change(pairs, forecast):
 @pytest.mark.parametrize("bad_value", [np.nan, np.inf, -np.inf, "not-a-number"])
 def test_forecast_rejects_non_finite_predictions(pairs, forecast, bad_value):
     invalid = forecast.copy()
+    invalid["units_per_month"] = invalid["units_per_month"].astype(object)
     invalid.loc[0, "units_per_month"] = bad_value
     with pytest.raises(ValueError, match="NaN or infinite"):
         validate_forecast(pairs, invalid, 2)
