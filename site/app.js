@@ -309,7 +309,7 @@ function renderTeam() {
 
 function renderNumbers() {
   const { counts: c, quality: q, plan, success } = data;
-  $("#facts").replaceChildren(...[[c.outlets, "торговых точек"], [c.skus, "товаров"], [c.matrix, "пар «точка × товар»"], [c.siteForecastPairs, "прогнозов на сайте"], [c.reps, "представителей"]]
+  $("#facts").replaceChildren(...[[c.outlets, "торговых точек"], [c.skus, "товаров"], [c.siteForecastPairs, "полных прогнозов"], [c.reps, "представителей"]]
     .map(([value, label]) => el("div", {}, el("dt", {}, fmt(value)), el("dd", {}, label))));
 
   $("#baseline-callout").textContent =
