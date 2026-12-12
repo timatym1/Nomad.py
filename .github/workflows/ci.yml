@@ -56,6 +56,9 @@ jobs:
       - name: Compile all Python sources
         run: python -m compileall -q src tests
 
+      - name: Install Chromium for browser smoke tests
+        run: python -m playwright install --with-deps chromium
+
       - name: Run unit tests
         run: pytest -q
 
