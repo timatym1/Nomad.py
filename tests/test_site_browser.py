@@ -56,6 +56,16 @@ def test_site_loads_data_and_primary_demo_controls_work(site_url):
             page.locator("#d-outlet").select_option(index=1)
         if page.locator("#d-sku option").count() > 1:
             page.locator("#d-sku").select_option(index=1)
+        zero_chart = page.evaluate("""() => {
+            const target = document.createElement('div');
+            target.id = 'zero-chart';
+            document.body.append(target);
+            bars('#zero-chart', [{label: 'Zero', series: [{value: 0, text: '0'}]}]);
+            const width = target.querySelector('.bar i').style.width;
+            bars('#zero-chart', []);
+            return {width, emptyChildren: target.children.length};
+        }""")
+        assert zero_chart == {"width": "0%", "emptyChildren": 0}
         assert not page_errors, f"Browser runtime errors: {page_errors}"
         browser.close()
 
