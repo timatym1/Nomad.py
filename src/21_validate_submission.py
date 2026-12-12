@@ -143,9 +143,10 @@ def main() -> int:
                 raise FileNotFoundError(f"Missing/empty final model artifact: {path}")
             model = model_class()
             model.load_model(str(path))
-            if model.get_feature_count() != len(feature_columns):
+            model_feature_count = len(model.feature_names_)
+            if model_feature_count != len(feature_columns):
                 raise ValueError(
-                    f"{name} has {model.get_feature_count()} features; "
+                    f"{name} has {model_feature_count} features; "
                     f"expected {len(feature_columns)}"
                 )
 
