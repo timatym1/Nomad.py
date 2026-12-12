@@ -200,9 +200,11 @@ GitHub Actions checks pull requests into `main` and pushes to `main`:
 Additional repository automation:
 
 - **CodeQL** performs Python static security analysis on PRs and the default branch, with a weekly scheduled scan.
-- **Dependabot** proposes weekly Python dependency and GitHub Actions updates.
+- **Dependabot** proposes weekly Python dependency and GitHub Actions updates. NumPy 2.5+ and pandas 3+ are intentionally held back until the full forecasting stack is verified against those versions on the supported Python 3.11 runtime.
 - **Forecast release** validates the selected submission before publishing model/CSV artifacts when a version tag (`v*`) is pushed.
 - **DS forecast integrity** remains available for the legacy `data-science` branch and manual runs.
+
+NumPy is capped below 2.5 and pandas below 3 because the selected production environment is Python 3.11 and these are the versions validated by the current pipeline. Dependabot is configured to respect those compatibility limits.
 
 Install development tooling locally when working on tests:
 

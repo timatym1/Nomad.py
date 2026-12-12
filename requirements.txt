@@ -1,5 +1,5 @@
 # Intended for 64-bit Python 3.11; bounded major versions for reproducible installs.
-numpy>=1.26,<3
+numpy>=2.0,<2.5
 pandas>=2.2,<3
 scipy>=1.11,<2
 scikit-learn>=1.4,<2

@@ -10,6 +10,14 @@ desktop.ini
 .coverage
 htmlcov/
 *.log
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+secrets/
 
 # Keep source data out of public repositories unless the case rules explicitly allow it.
 data/*.csv
