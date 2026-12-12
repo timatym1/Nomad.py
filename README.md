@@ -1,6 +1,6 @@
 # METRIX — Participant 1: Data Science & Forecasting
 
-> **Branch:** `ds-part`  
+> **Branch:** `data-science`  
 > **Forecast target:** `units_per_month` for 4,000 outlet–SKU pairs  
 > **Forecast horizon:** January–February 2027  
 > **Selected candidate:** DS-13 (75% DS-12 ensemble + 25% hurdle component)
