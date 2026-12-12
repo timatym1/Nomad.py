@@ -52,6 +52,46 @@ def baseline_predictions(pairs, outlets):
     return frame.rate.fillna(frame.sku_median).fillna(0).to_numpy()
 
 
+
+def load_full_scoring(path, outlets, skus):
+    """Load the complete outlet × SKU forecast; never silently fall back to 4k test rows."""
+    if not path.is_file():
+        raise FileNotFoundError(
+            f"Полная матрица прогнозов не найдена: {path}. "
+            "Сначала запустите python src/15_ds13_final_forecast.py."
+        )
+
+    frame = pd.read_csv(path, encoding="utf-8-sig")
+    expected_columns = ["outlet_id", "sku_id", "units_per_month"]
+    if frame.columns.tolist() != expected_columns:
+        raise ValueError(
+            f"Неверная схема full scoring: ожидалась {expected_columns}, "
+            f"получена {frame.columns.tolist()}"
+        )
+
+    expected = pd.MultiIndex.from_product(
+        [outlets["outlet_id"], skus["sku_id"]],
+        names=["outlet_id", "sku_id"],
+    )
+    actual = pd.MultiIndex.from_frame(frame[["outlet_id", "sku_id"]])
+    if len(frame) != len(expected) or frame.duplicated(["outlet_id", "sku_id"]).any():
+        raise ValueError(
+            f"Full scoring должен содержать ровно {len(expected):,} уникальных пар; "
+            f"получено {len(frame):,}"
+        )
+    if not actual.equals(expected):
+        raise ValueError("Full scoring не совпадает с полным порядком outlet × SKU")
+
+    values = pd.to_numeric(frame["units_per_month"], errors="coerce").to_numpy(float)
+    if not np.isfinite(values).all() or (values < 0).any():
+        raise ValueError("Full scoring содержит NaN, бесконечные или отрицательные прогнозы")
+
+    return {
+        (row.outlet_id, row.sku_id): float(row.units_per_month)
+        for row in frame.itertuples(index=False)
+    }
+
+
 def do_not_sell_backtest(monthly, min_pack):
     """Правило «не продавать» на данных до сентября, проверка на октябре и ноябре."""
     net = monthly.groupby(["month", "outlet_id", "sku_id"]).units.sum().reset_index()
@@ -76,6 +116,9 @@ def main():
     monthly = read("data/shipments_monthly.csv")
     plan = read("submission/plan.csv")
     forecast = read("submission/forecast.csv")
+    full_scoring = load_full_scoring(
+        ROOT / "submission" / "business_scoring_forecast.csv", outlets, skus
+    )
     categories = read("submission/categories.csv")
     oof = read("reports/final_research/selected_oof_predictions.csv")
     bands = read("reports/final_research/target_band_error_analysis.csv")
@@ -150,7 +193,7 @@ def main():
     history = {key: [int(v) for v in row] for key, row in zip(history.index, history.reindex(columns=months, fill_value=0).to_numpy())}
     codes = {"current": 1, "new": 2, "do_not_sell": 3}
     planned = {(r.outlet_id, r.sku_id): (codes[r.action], round(float(r.units), 2), int(r.amount_kzt)) for r in plan.itertuples()}
-    tested = {(r.outlet_id, r.sku_id): round(float(r.units_per_month), 2) for r in forecast.itertuples()}
+    tested = {key: round(value, 2) for key, value in full_scoring.items()}
     category = {(r.outlet_id, r.sku_id): r.category.split("_", 1)[1] for r in categories.itertuples()}
 
     for rep_id, group in outlets.groupby("rep_id"):
