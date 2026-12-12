@@ -67,9 +67,9 @@ def test_site_loads_data_and_primary_demo_controls_work(site_url):
             bars('#zero-chart', [{label: 'Zero', series: [{value: 0, text: '0'}]}]);
             const width = target.querySelector('.bar i').style.width;
             bars('#zero-chart', []);
-            return {width, emptyChildren: target.children.length};
+            return {width, emptyBars: target.querySelectorAll(".bar-row").length, shell: !!target.querySelector(".bars")};
         }""")
-        assert zero_chart == {"width": "0%", "emptyChildren": 0}
+        assert zero_chart == {"width": "0%", "emptyBars": 0, "shell": True}
         scatter_edge_cases = page.evaluate("""() => {
             const original = data.scatter;
             const inspect = () => {
