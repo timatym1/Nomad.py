@@ -1,0 +1,5 @@
+# Development and CI tooling (install after requirements.txt).
+pytest>=9.0.3,<10
+ruff>=0.11,<1
+pip-audit>=2.7,<3
+setuptools>=84.1.0,<85

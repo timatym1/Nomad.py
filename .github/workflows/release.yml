@@ -1,0 +1,54 @@
+name: Forecast release
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  validate-and-publish:
+    name: Validate and publish forecast artifacts
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Check out tagged commit
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.11"
+          cache: pip
+
+      - name: Install runtime dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements.txt
+
+      - name: Validate DS-13 rollback artifacts
+        run: python src/16_validate_ds13.py
+
+      - name: Validate final forecast and model artifacts
+        run: python src/21_validate_submission.py
+
+      - name: Publish validated release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG_NAME: ${{ github.ref_name }}
+        run: |
+          gh release create "$TAG_NAME" \
+            submission/forecast.csv \
+            submission/forecast_diagnostics_ds13.json \
+            submission/forecast_method.md \
+            submission/FORECAST_HANDOFF.md \
+            submission/catboost_rmse_final.cbm \
+            submission/catboost_mae_final.cbm \
+            submission/catboost_hurdle_classifier_final.cbm \
+            submission/catboost_positive_demand_final.cbm \
+            --title "METRIX forecast $TAG_NAME" \
+            --generate-notes

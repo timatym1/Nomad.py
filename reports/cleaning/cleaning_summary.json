@@ -1,0 +1,26 @@
+{
+  "rows_raw": 578239,
+  "rows_after_exact_duplicate_removal": 575385,
+  "exact_duplicate_rows_removed": 2854,
+  "repeated_document_key_rows_involved": 5881,
+  "extra_rows_beyond_first_for_repeated_keys": 2941,
+  "repeated_document_key_groups": 2940,
+  "doc_type_counts": {
+    "отгрузка": 576015,
+    "возврат": 2224
+  },
+  "negative_units_rows": 2218,
+  "zero_units_rows": 757,
+  "raw_total_units": 24434147.0,
+  "exact_dedup_total_units": 24314065.0,
+  "raw_positive_shipment_units": 24469771.0,
+  "raw_return_units_signed": -35624.0,
+  "monthly_pair_rows": 47420,
+  "monthly_vs_raw_pair_units_all_match": true,
+  "monthly_vs_raw_pair_amount_all_match": true,
+  "validation_pairs": 2000,
+  "test_pairs": 4000,
+  "test_pairs_with_positive_history": 0,
+  "test_pairs_with_any_history_rows": 3,
+  "policy": "No rows are silently removed except in the explicitly labelled exact-dedup variant. Raw, exact-dedup and monthly variants are all preserved for model comparison."
+}

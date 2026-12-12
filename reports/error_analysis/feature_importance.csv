@@ -1,0 +1,58 @@
+feature,importance
+type,7.098717611432567
+name,5.638366025000149
+sku_negative_units_12m,5.513520638193591
+sku_net_units_12m,4.543068516352124
+rep_id,4.078306088649056
+sku_log_positive_units_12m,3.779939815295364
+area_m2,3.373092031376328
+district,2.9788786048274516
+outlet_group_positive_units_log,2.975789588150472
+sku_active_pair_months,2.740255679991845
+weight_kg,2.4887967676817984
+outlet_group_positive_units,2.392860900037298
+group,2.2855198828515424
+outlet_active_skus,2.23898424346608
+price_kzt,2.2061677698623416
+log1p_outlet_group_units_Напитки и энергетики,1.896892435558379
+sku_positive_units_12m,1.8936402397226013
+outlet_group_share,1.8686302066670788
+sku_monthly_amount_kzt,1.7299373629812105
+outlet_group_units_Шоколад плиточный,1.681323732305159
+outlet_monthly_amount_kzt,1.6429047432812371
+outlet_group_share_Снеки,1.6058333785785983
+outlet_group_share_Шоколад плиточный,1.536947391610267
+outlet_group_units_Напитки и энергетики,1.5263195795583921
+log1p_outlet_group_units_Снеки,1.5224870042108931
+outlet_group_share_Напитки и энергетики,1.471140525429831
+outlet_group_share_Импульс,1.417117530728852
+outlet_net_units_12m,1.411904995289014
+locality,1.3962332046200054
+log1p_outlet_group_units_Корма для животных,1.3949803398539586
+outlet_positive_units_12m,1.379420023496899
+outlet_active_sku_months,1.3778063630159003
+sku_outlets_with_history,1.3611993687762591
+log1p_outlet_group_units_Шоколад плиточный,1.3321955825384793
+outlet_group_share_Корма для животных,1.2972718647559107
+sku_penetration_rate,1.203751025195349
+outlet_group_units_Снеки,1.179519447628544
+outlet_age_days,1.164389232667465
+log1p_outlet_group_units_Импульс,1.1489376416086963
+outlet_sku_group_fit,1.1468698017811738
+min_pack,1.0380085718842227
+rep_avg_outlet_positive_units,0.9480615904438021
+outlet_group_units_Импульс,0.9346481341162407
+outlet_active_months,0.8902126838203245
+rep_portfolio_positive_units,0.875603818549116
+rep_median_outlet_positive_units,0.8682949395368329
+checkouts,0.8586864458497476
+rep_avg_active_skus,0.7778325514768697
+outlet_negative_units_12m,0.7551333890881351
+outlet_group_units_Корма для животных,0.689667556435293
+is_new_outlet_90d,0.2616117772600474
+opened_at_missing,0.13223414149133897
+checkouts_missing,0.023457634031992473
+area_missing,0.021975812634419147
+is_key_account,0.004653768353349416
+rep_outlet_count,0.0
+pair_has_positive_history,0.0

@@ -1,0 +1,16 @@
+pair,fold,weight_first
+CatBoost+LightGBM,1,0.8
+CatBoost+LightGBM,2,0.75
+CatBoost+LightGBM,3,0.85
+CatBoost+LightGBM,4,0.8
+CatBoost+LightGBM,5,0.7
+CatBoost+XGBoost,1,1.0
+CatBoost+XGBoost,2,1.0
+CatBoost+XGBoost,3,1.0
+CatBoost+XGBoost,4,1.0
+CatBoost+XGBoost,5,1.0
+CatBoost+HistGradientBoosting,1,0.9
+CatBoost+HistGradientBoosting,2,0.9
+CatBoost+HistGradientBoosting,3,0.95
+CatBoost+HistGradientBoosting,4,0.85
+CatBoost+HistGradientBoosting,5,0.8
