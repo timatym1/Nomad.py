@@ -466,7 +466,12 @@ async function start() {
     if (next !== width) { width = next; scatter(); }
   }).observe($("#scatter"));
   await setupDemo();
-  if (location.hash) document.querySelector(location.hash)?.scrollIntoView();
+  if (location.hash) {
+    const rawId = location.hash.slice(1);
+    let targetId = rawId;
+    try { targetId = decodeURIComponent(rawId); } catch { /* Ignore malformed fragments. */ }
+    document.getElementById(targetId)?.scrollIntoView();
+  }
 }
 
 start().catch(report);
