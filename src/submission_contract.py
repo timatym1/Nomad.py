@@ -132,8 +132,15 @@ def validate_diagnostics(
 
     weights = diagnostics.get("final_weights", {})
     try:
-        total_weight = float(weights["ds12_base"]) + float(weights["hurdle"])
+        base_weight = float(weights["ds12_base"])
+        hurdle_weight = float(weights["hurdle"])
     except (KeyError, TypeError, ValueError) as exc:
         raise ValueError("Final blend weights are missing or non-numeric") from exc
-    if not np.isfinite(total_weight) or not np.isclose(total_weight, 1.0):
-        raise ValueError("Final blend weights must be finite and sum to 1.0")
+    weight_values = np.asarray([base_weight, hurdle_weight], dtype=float)
+    if (
+        not np.isfinite(weight_values).all()
+        or (weight_values < 0).any()
+        or (weight_values > 1).any()
+        or not np.isclose(weight_values.sum(), 1.0)
+    ):
+        raise ValueError("Final blend weights must be within [0, 1] and sum to 1.0")
