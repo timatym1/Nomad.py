@@ -201,6 +201,7 @@ Additional repository automation:
 
 - **CodeQL** performs Python static security analysis on PRs and the default branch, with a weekly scheduled scan.
 - **Dependabot** proposes weekly Python dependency and GitHub Actions updates.
+- **Forecast release** validates the selected submission before publishing model/CSV artifacts when a version tag (`v*`) is pushed.
 - **DS forecast integrity** remains available for the legacy `data-science` branch and manual runs.
 
 Install development tooling locally when working on tests:
@@ -217,3 +218,17 @@ A green workflow means the committed artifacts pass the automated checks; it doe
 
 
 **Optional GitHub Dependency Review:** GitHub reported that the dependency graph is not enabled for this repository, so the Dependency Review action cannot run yet. Enable it under **Settings → Security → Code security and analysis → Dependency graph**, then add the official Dependency Review workflow if desired. The CI pipeline already runs `pip-audit` against the installed Python environment.
+
+
+### Publishing a validated forecast release
+
+After the team has reviewed and approved a final submission, create and push a version tag from the intended commit:
+
+```powershell
+git checkout main
+git pull origin main
+git tag -a v1.0.0 -m "METRIX forecast v1.0.0"
+git push origin v1.0.0
+```
+
+The release workflow re-runs DS-13 and submission validation before attaching the forecast CSV, diagnostics, methodology, handoff contract and four final CatBoost models to a GitHub Release. Do not tag a commit until the competition submission and case rules have been confirmed.
