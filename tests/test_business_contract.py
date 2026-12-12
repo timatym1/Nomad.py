@@ -273,3 +273,38 @@ def test_business_scoring_loader_checks_full_matrix_order_and_checksum(tmp_path)
         load_business_scoring_forecast(
             scoring_path, outlets, skus, diagnostics_path
         )
+
+
+def test_site_export_requires_complete_full_scoring_matrix(tmp_path):
+    import importlib.util
+    import pandas as pd
+
+    spec = importlib.util.spec_from_file_location(
+        "metrix_site_export", ROOT / "src" / "23_export_site.py"
+    )
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    load_full_scoring = module.load_full_scoring
+
+    path = tmp_path / "business_scoring_forecast.csv"
+    outlets = pd.DataFrame({"outlet_id": ["O1", "O2"]})
+    skus = pd.DataFrame({"sku_id": ["S1", "S2"]})
+    valid = pd.DataFrame({
+        "outlet_id": ["O1", "O1", "O2", "O2"],
+        "sku_id": ["S1", "S2", "S1", "S2"],
+        "units_per_month": [1.0, 2.0, 3.0, 4.0],
+    })
+    valid.to_csv(path, index=False)
+    assert load_full_scoring(path, outlets, skus) == {
+        ("O1", "S1"): 1.0, ("O1", "S2"): 2.0,
+        ("O2", "S1"): 3.0, ("O2", "S2"): 4.0,
+    }
+
+    valid.iloc[:-1].to_csv(path, index=False)
+    with pytest.raises(ValueError, match="ровно"):
+        load_full_scoring(path, outlets, skus)
+
+    valid.iloc[0, 2] = float("nan")
+    valid.to_csv(path, index=False)
+    with pytest.raises(ValueError, match="NaN"):
+        load_full_scoring(path, outlets, skus)
