@@ -48,7 +48,7 @@ jobs:
 
       - name: Lint forecast, business and test modules
         run: |
-          ruff check --select E4,E7,E9,F src/business_contract.py src/submission_contract.py src/21_validate_submission.py src/22_validate_business_outputs.py src/23_export_site.py src/runtime_config.py src/forecast_artifacts.py src/forecast_metrics.py tests
+          ruff check --select E4,E7,E9,F src/business_contract.py src/submission_contract.py src/21_validate_submission.py src/22_validate_business_outputs.py src/23_export_site.py src/runtime_config.py run_all.py src/forecast_artifacts.py src/forecast_metrics.py tests
 
       - name: Validate browser JavaScript syntax
         run: node --check site/app.js
@@ -62,28 +62,8 @@ jobs:
       - name: Run unit tests
         run: pytest -q
 
-      - name: Regenerate base features for validation, test and full universe
-        run: python src/04_feature_engineering.py --data data --out reports/features
-
-      - name: Regenerate temporal features and grouped validation artifacts
-        run: python src/11_model_improvement.py --root .
-
-      - name: Regenerate DS-13 official forecast and full-matrix scoring
-        run: python src/15_ds13_final_forecast.py
-
-      - name: Validate submission, manifest and CatBoost models
-        run: python src/21_validate_submission.py
-
-      - name: Run business optimizer and prove DS-13 forecast is unchanged
-        shell: bash
-        run: |
-          before="$(sha256sum submission/forecast.csv | cut -d ' ' -f1)"
-          python main.py
-          after="$(sha256sum submission/forecast.csv | cut -d ' ' -f1)"
-          test "$before" = "$after"
-
-      - name: Validate business rules and full output contract
-        run: python src/22_validate_business_outputs.py
+      - name: Run the whole pipeline with one command and report its duration
+        run: python run_all.py
 
       - name: Export and validate all 120,000 website forecasts
         run: python src/23_export_site.py
@@ -108,6 +88,7 @@ jobs:
             submission/forecast_method.md
             submission/forecast_report.md
             submission/method.md
+            submission/business_method.md
             submission/FORECAST_HANDOFF.md
           if-no-files-found: error
           retention-days: 14
