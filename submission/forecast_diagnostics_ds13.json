@@ -12,6 +12,7 @@
   "positive_training_rows": 1946,
   "zero_training_rows": 54,
   "test_rows": 4000,
+  "business_scoring_rows": 120000,
   "feature_count": 99,
   "categorical_features": 6,
   "prediction_summary": {
@@ -21,9 +22,16 @@
     "p95": 21.646505796499998,
     "max": 106.64011149
   },
+  "business_scoring_summary": {
+    "min": 0.40160941,
+    "median": 8.029300735,
+    "mean": 13.941282291957918,
+    "p95": 45.49847131549995,
+    "max": 547.49808803
+  },
   "test_order_matches_source": true,
   "validation_target_used_in_features": false,
   "rollback_file": "forecast_ds12_backup.csv",
   "forecast_sha256": "dba204ebbcd129d75ae0341c95ce02c5fb5fcd33cb0a12bc6a494bd85a786335",
-  "final_research_decision": "retain_ds13_after_full_candidate_comparison"
+  "business_scoring_sha256": "061336920855bae9fc37c410c69d3f0d128fdbe58e4b3b254cc85a3c7d9e234b"
 }
