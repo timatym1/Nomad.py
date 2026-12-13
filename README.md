@@ -30,28 +30,16 @@ python -m pip install -r requirements.txt -r requirements-dev.txt
 # Опционально: ограничить число потоков CatBoost (по умолчанию 4)
 $env:METRIX_THREADS = "2"
 
-# 1. Base features для validation, test и полной матрицы outlet × SKU
-python src/04_feature_engineering.py --data data --out reports/features
+# Весь расчёт одним запуском: признаки, модели, прогноз, категории, план и проверки
+python run_all.py
 
-# 2. Temporal features и leakage-safe GroupKFold(outlet_id)
-python src/11_model_improvement.py --root .
+# Если данные лежат в другой папке, путь задаётся только здесь
+python run_all.py --data C:\путь\к\data
 
-# 3. Финальный DS-13 forecast для test и 120k full-matrix scoring
-python src/15_ds13_final_forecast.py
-
-# 4. Проверка forecast, full matrix, checksums и CatBoost artifacts
-python src/21_validate_submission.py
-
-# 5. Категории, plan и управленческие отчёты
-python main.py
-
-# 6. Полная проверка бизнес-ограничений и интеграции
-python src/22_validate_business_outputs.py
-
-# 7. Browser engine для Playwright (один раз на машине)
+# Для тестов: browser engine для Playwright (один раз на машине)
 python -m playwright install chromium
 
-# 8. Unit + browser regression tests
+# Unit + browser regression tests
 pytest -q
 ```
 

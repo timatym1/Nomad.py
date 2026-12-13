@@ -12,7 +12,7 @@ import pandas as pd
 from catboost import CatBoostRegressor
 
 from forecast_artifacts import save_candidate_forecast
-from runtime_config import get_thread_count
+from runtime_config import get_data_dir, get_thread_count
 from forecast_metrics import within_30pct_rate
 
 THREAD_COUNT = get_thread_count()
@@ -35,10 +35,10 @@ def add_temporal_features(base_dir:Path, feature_dir:Path, out_dir:Path):
     val=pd.read_csv(feature_dir/'validation_features.csv')
     test=pd.read_csv(feature_dir/'test_features.csv')
     all_pairs=pd.read_csv(feature_dir/'all_features.csv')
-    raw=pd.read_csv(base_dir/'data/shipments.csv',parse_dates=['date'])
+    raw=pd.read_csv(get_data_dir()/'shipments.csv',parse_dates=['date'])
     # Freeze the feature window at the case cutoff; later appended rows must not leak.
     raw=raw.loc[raw['date'].le(pd.Timestamp('2026-11-29'))].copy()
-    skus=pd.read_csv(base_dir/'data/skus.csv')[['sku_id','group']]
+    skus=pd.read_csv(get_data_dir()/'skus.csv')[['sku_id','group']]
     raw['month']=raw.date.dt.to_period('M').astype(str)
     raw['ship_units']=raw.units.where(raw.doc_type.eq('отгрузка') & raw.units.gt(0),0)
     raw['return_units']=(-raw.units).where(raw.doc_type.eq('возврат'),0)

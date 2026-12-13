@@ -11,13 +11,13 @@ import pandas as pd
 from catboost import CatBoostClassifier, CatBoostRegressor
 
 from submission_contract import sha256_file
-from runtime_config import get_thread_count
+from runtime_config import get_data_dir, get_thread_count
 
 THREAD_COUNT = get_thread_count()
 
 ROOT = Path(__file__).resolve().parents[1]
 FEATURES = ROOT / "reports" / "features_temporal"
-DATA = ROOT / "data"
+DATA = get_data_dir()
 OUT = ROOT / "submission"
 OUT.mkdir(exist_ok=True)
 

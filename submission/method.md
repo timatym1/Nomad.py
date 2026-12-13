@@ -1,16 +1,31 @@
-# Integrated METRIX solution
+# METRIX: что и куда завезти
 
-## Forecast and optimizer scores
-The same DS-13 CatBoost blend produces the official 4,000-row forecast and the full 120,000-row outlet × SKU scoring matrix. The optimizer uses the full-matrix scores for category assignment and new-placement ranking. The official test forecast must match the corresponding full-matrix rows exactly within numerical tolerance.
+**1. Метод.** Прогнозируем среднемесячные отгрузки пары «точка × товар» ансамблем CatBoost (DS-13): 75% регрессии (из них 60% с log-RMSE и 40% с log-MAE) и 25% двухступенчатой модели «будет ли отгрузка × сколько». Из прогноза строим категории и план. Бустинг выбран, потому что объём зависит от сочетания формата точки, её истории и товара.
 
-## Categories
-For each SKU, non-key-account outlets are ranked by DS-13 predicted shipment volume and divided into four balanced potential bands P1–P4. Key accounts receive a separate KA category.
+**2. Данные.** 99 признаков (6 категориальных): паспорт точки, товар, отгрузки и возвраты по паре, точке, товару и группе за разные окна. Отгрузки и возвраты считаются раздельно, чтобы возврат не уменьшал признак спроса.
 
-## New-placement recommendations
-Candidates exclude all outlet-SKU pairs with shipment history and every validation pair. Each recommendation belongs to the outlet's assigned representative, respects the 15-new-placement cap, and passes two-month min_pack feasibility using the exported two-decimal quantity.
+**3. Категории.** По каждому товару обычные точки делятся на 4 равные группы по прогнозу (P4 берёт больше всех), сети отдельно (KA). Примеры для «Батончик шоколадный 50 г»: P1 — O0009, АЗС; P2 — O0002, продуктовый; P3 — O0001, магазин у дома; P4 — O0007, магазин у дома; KA — O0006, сеть. Ошибка в разах, если каждой точке дать медианный прогноз её группы (на val-парах): 3 группы — 1,81; 4 — 1,80; 5 — 1,78. Взяли 4: почти та же точность, что у 5, и проще объяснить.
 
-## Current and do_not_sell
-Current status requires at least two active shipment months and a latest active month less than three months before the historical cutoff. do_not_sell requires at least two active months and a gap of at least three months.
+**4. Ошибка на val_pairs** (в разах, 5-кратная проверка с разделением по точкам; наша / базовая):
 
-## Validation and limitations
-The baseline benchmark is evaluated with outlet-grouped folds; DS-13 model metrics are reported separately. The target is distributor shipment volume, not retail sell-out. Inventory, stock-outs, promotions and actual margin are not available. Revenue estimates use catalogue price and should not be read as guaranteed profit.
+| Срез | Наша / базовая |
+|---|---|
+| Все 2000 пар | 1,75 / 2,61 |
+| Импульс · Снеки | 1,55 / 2,24 · 1,64 / 2,39 |
+| Шоколад · Напитки · Корма | 1,80 / 2,24 · 1,81 / 2,56 · 1,99 / 3,95 |
+| АЗС · кафе · киоск | 2,00 / 2,50 · 1,77 / 2,78 · 1,69 / 2,99 |
+| Магазин у дома · продуктовый | 1,71 / 2,59 · 1,73 / 2,61 |
+| Супермаркет · сеть (18 пар) | 1,84 / 1,97 · 2,40 / 2,24 |
+| Новые точки (открыты за год, 300 пар) | 1,83 / 2,40 |
+
+**5. Перекос выбора.** Да, он большой: там, где товар уже стоит, в среднем 43,0 шт/мес (медиана 14,0), после новой постановки 13,8 (медиана 6,5). Поэтому учим на val_pairs, то есть на продажах после постановки, а историю используем только как признаки. Базовое правило по «стоящим» точкам завышает прогноз в 1,4 раза; наша модель, наоборот, занижает крупные объёмы.
+
+**6. Новые точки.** При короткой истории прогноз опирается на паспорт точки (тип, площадь, кассы, район) и общие показатели товара. Ошибка на них 1,83 раза.
+
+**7. Сюда не продавать.** Товар брали хотя бы 2 месяца, затем 3 месяца и дольше отгрузок нет. Проверка: правило применили к данным по сентябрь и посмотрели октябрь–ноябрь. Минимальную партию не взяли 25,7% отмеченных пар против 9,0% у активных. Правило грубое: три из четырёх отмеченных всё же берут партию, это повод проверить, а не запрет. Новую постановку не предлагаем, если прогноз за 2 месяца меньше минимальной партии.
+
+**8. Где ошибаемся.** Крупные заказы сетей, в обучении их почти нет: O0047, корм для собак влажный 100 г: факт 1463,5, прогноз 223,7; O0373, тот же товар: 1334 и 214; O2209, лакомство для кошек 60 г: 433 и 22.
+
+**9. Простое против сложного.** Простое правило (медиана по типу точки) ошибается в 2,61 раза, модель в 1,75. Из пар, отобранных моделью, минимальную партию берут 74,6% против 45,7% у простого правила. Усложнение стоит того везде, кроме сетей.
+
+**10. Как пользоваться каждый месяц.** Обновить отгрузки и пересчитать прогноз. Раздать каждому ТП до 15 новых постановок. Крупные заказы сетей проверять вручную. Для новой точки сравнивать с точками того же типа и площади. Список «не продавать» использовать как список на проверку.

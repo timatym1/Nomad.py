@@ -16,8 +16,9 @@ from business_contract import (  # noqa: E402
     load_official_forecast,
     validate_business_outputs,
 )
+from runtime_config import get_data_dir  # noqa: E402
 
-DATA = Path("data")
+DATA = get_data_dir()
 OUT = Path("submission")
 HIST_END = "2026-11"
 MAX_NEW_PER_REP = 15
@@ -281,7 +282,7 @@ submission/forecast.csv содержит DS-13 прогноз для 4 000 test-
 ## 6. Запуск
 Полный порядок запуска описан в README. main.py проверяет SHA-256 обоих DS-13 артефактов, сверяет test forecast с full-matrix subset, формирует бизнес-файлы и не перезаписывает прогнозы.
 '''
-    (OUT / "method.md").write_text(method, encoding="utf-8")
+    (OUT / "business_method.md").write_text(method, encoding="utf-8")
     contract = validate_business_outputs(
         read_csv(OUT / "plan.csv"),
         read_csv(OUT / "categories.csv"),

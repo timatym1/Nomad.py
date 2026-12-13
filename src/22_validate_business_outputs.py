@@ -10,9 +10,10 @@ from business_contract import (
     read_csv_table,
     validate_business_outputs,
 )
+from runtime_config import get_data_dir
 
 ROOT = Path(__file__).resolve().parents[1]
-DATA = ROOT / "data"
+DATA = get_data_dir()
 SUBMISSION = ROOT / "submission"
 
 
